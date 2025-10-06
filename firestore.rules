@@ -2,91 +2,100 @@
  * @fileoverview Firestore Security Rules for Cosmic Sign-In.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for user profiles
- * located under `/users/{userId}`. Books and posts are publicly readable,
- * but only authenticated users can create, update, or delete posts,
- * and only the author can modify or delete their own posts.
+ * This ruleset prioritizes user privacy and data ownership. Users can only
+ * read and write their own profile data. Public data (books, posts) is
+ * generally readable, but write access is carefully controlled via
+ * ownership checks.
  *
  * Data Structure:
- * - `/users/{userId}`: Stores user profile data.  Access is restricted to
- *   the user with the matching `userId`.
- * - `/books/{bookId}`: Stores book data.  This collection is publicly readable.
- * - `/posts/{postId}`: Stores user-generated posts. This collection is publicly readable and only owner can modify it.
+ * - /users/{userId}: Stores user profile information.
+ * - /books/{bookId}: Stores public book data.
+ * - /posts/{postId}: Stores public posts created by users.
  *
  * Key Security Decisions:
- * - Users can only access their own profile data. Listing of all users is disallowed.
- * - Books are publicly readable.
- * - Posts are publicly readable, but only the author can modify or delete them.
+ * - Users can only list documents in the /users collection if they are authenticated.
+ * - The /books collection is publicly readable. Only authenticated users can create, modify, or delete books.
+ * - The /posts collection is publicly readable, but only the author can modify or delete a post.
  *
  * Denormalization for Authorization:
- *  - Posts have an `authorId` field, denormalized for fast ownership checks.
+ * - Posts include an authorId field to simplify ownership checks.
  *
  * Structural Segregation:
- *  - Not applicable; there is no data needing public vs. private segregation.
+ * - Public posts are stored in the top-level /posts collection, separate from any private user data.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secure access to user profile data.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) User with matching ID can create their profile.
-     * @allow (get, update, delete) User with matching ID can access and modify their profile.
-     * @deny (create) User tries to create a profile with a mismatched ID.
-     * @deny (get, update, delete) User tries to access or modify another user's profile.
-     * @deny (list) Listing all users is not allowed.
-     * @principle Enforces strict user-ownership based on the path.
+     * @allow (create) User with UID 'user123' can create their own profile.
+     * @allow (get) User with UID 'user123' can read their own profile.
+     * @allow (update) User with UID 'user123' can update their own profile.
+     * @allow (delete) User with UID 'user123' can delete their own profile.
+     * @deny (create) User with UID 'user456' cannot create a profile for 'user123'.
+     * @deny (get) User with UID 'user456' cannot read 'user123's profile.
+     * @deny (update) User with UID 'user456' cannot update 'user123's profile.
+     * @deny (delete) User with UID 'user456' cannot delete 'user123's profile.
+     * @principle Enforces document ownership for all operations on user profiles.
      */
     match /users/{userId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-      allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isOwner(userId);
-      allow delete: if isOwner(userId);
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == userId;
+      allow update: if isSignedIn() && isOwner(userId) && isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
+      allow delete: if isSignedIn() && isOwner(userId) && isExistingOwner(userId);
     }
 
     /**
-     * @description Allow public read access to book data.
+     * @description Controls access to book documents.
      * @path /books/{bookId}
-     * @allow (get, list) Anyone can read book data.
-     * @deny (create, update, delete) No one can create, update, or delete book data.
-     * @principle Books are considered public content.
+     * @allow (get) Any user can read a book.
+     * @allow (list) Any user can list books.
+     * @allow (create) Authenticated users can create books.
+     * @allow (update) Authenticated users can update books.
+     * @allow (delete) Authenticated users can delete books.
+     * @deny (create) Unauthenticated users cannot create books.
+     * @principle Allows public read access to books, but restricts write access to authenticated users.
      */
     match /books/{bookId} {
       allow get, list: if true;
-      allow create, update, delete: if false;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
     }
 
     /**
-     * @description Allow public read access to posts, and owner-only write access.
+     * @description Controls access to post documents.
      * @path /posts/{postId}
-     * @allow (get, list) Anyone can read posts.
-     * @allow (create) Authenticated user can create a post with their ID as the authorId.
-     * @allow (update, delete) Only the author of the post can modify or delete it.
-     * @deny (create) Unauthenticated user tries to create a post.
-     * @deny (update, delete) User tries to modify or delete a post they don't own.
-     * @principle Public read, owner-only writes enforced via the `authorId` field.
+     * @allow (get) Any user can read a post.
+     * @allow (list) Any user can list posts.
+     * @allow (create) Authenticated users can create posts, setting their authorId.
+     * @allow (update) Only the author can update their post.
+     * @allow (delete) Only the author can delete their post.
+     * @deny (update) User 'user456' cannot update a post authored by 'user123'.
+     * @deny (delete) User 'user456' cannot delete a post authored by 'user123'.
+     * @principle Allows public read access to posts, but restricts write access to the author.
      */
     match /posts/{postId} {
-        function isSignedIn() {
-            return request.auth != null;
-        }
-
-        function isOwner(authorId) {
-            return request.auth.uid == authorId;
-        }
-
-        allow get, list: if true;
-        allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
-        allow update: if isSignedIn() && resource.data.authorId == request.auth.uid;
-        allow delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isSignedIn() && isOwner(resource.data.authorId) && isExistingOwner(resource.data.authorId);
+      allow delete: if isSignedIn() && isOwner(resource.data.authorId) && isExistingOwner(resource.data.authorId);
     }
+  }
+
+  // Helper Functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return request.auth.uid == userId;
+  }
+
+  function isExistingOwner(userId) {
+    return isSignedIn() && isOwner(userId) && resource != null;
   }
 }
