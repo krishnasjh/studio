@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Rocket } from 'lucide-react';
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
@@ -72,8 +72,11 @@ export default function Home() {
     <main className="flex min-h-screen flex-col items-center justify-center p-4 overflow-hidden">
       <StardustBackground />
       <div className="w-full max-w-md animate-in fade-in-0 slide-in-from-top-10 duration-1000">
-        <div className="flex justify-center mb-8">
-          <SpaceStudyLogo />
+        <div className="flex flex-col items-center justify-center mb-8">
+            <div className="relative p-4 bg-primary rounded-full mb-4">
+                <Rocket className="relative z-10 text-primary-foreground h-10 w-10" />
+            </div>
+            <span className="text-4xl font-bold text-foreground font-headline">Space Study</span>
         </div>
         <Card className="shadow-2xl shadow-primary/10 bg-card/80 backdrop-blur-sm border-0">
           <CardHeader className="text-center">
