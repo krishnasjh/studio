@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { useFirestore } from '@/firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { useState, useEffect } from 'react';
+import { useFirestore, useUser } from '@/firebase';
+import { collection } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,10 +11,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useRouter } from 'next/navigation';
 
 export default function AdminPage() {
+  const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const router = useRouter();
 
   const [bookName, setBookName] = useState('');
   const [bookBio, setBookBio] = useState('');
@@ -22,6 +25,13 @@ export default function AdminPage() {
   const [bookLink, setBookLink] = useState('');
   const [bookPhotoLink, setBookPhotoLink] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      // If user is not logged in, redirect them.
+      router.replace('/');
+    }
+  }, [user, isUserLoading, router]);
 
   const booksCollection = collection(firestore, 'books');
 
@@ -69,6 +79,14 @@ export default function AdminPage() {
       setIsSubmitting(false);
     }
   };
+  
+  if (isUserLoading || !user) {
+    return (
+       <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
+        <Loader2 className="h-12 w-12 animate-spin" />
+      </div>
+    )
+  }
 
 
   return (
