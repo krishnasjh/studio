@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useUser, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, query, where, getDocs, doc, setDoc, addDoc, serverTimestamp, orderBy, limit, updateDoc, getDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,26 +24,24 @@ export default function ChatPage() {
   const firestore = useFirestore();
   const { user: currentUser, isUserLoading } = useUser();
 
-  const [otherUser, setOtherUser] = useState<any>(null);
   const [chatId, setChatId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  const otherUserDocRef = useMemoFirebase(() => {
+    if (!firestore || !otherUserId) return null;
+    return doc(firestore, 'users', otherUserId);
+  }, [firestore, otherUserId]);
+
+  const { data: otherUser, isLoading: isLoadingOtherUser } = useDoc(otherUserDocRef);
 
   useEffect(() => {
-    if (currentUser && otherUserId && firestore) {
+    if (currentUser && otherUserId) {
       const determinedChatId = getChatId(currentUser.uid, otherUserId);
       setChatId(determinedChatId);
-      
-      const userDocRef = doc(firestore, 'users', otherUserId);
-      getDoc(userDocRef).then(docSnap => {
-        if (docSnap.exists()) {
-          setOtherUser({ id: docSnap.id, ...docSnap.data() });
-        }
-      });
     }
-  }, [currentUser, otherUserId, firestore]);
+  }, [currentUser, otherUserId]);
 
   const messagesQuery = useMemoFirebase(() => {
     if (!chatId || !firestore) return null;
@@ -79,8 +77,8 @@ export default function ChatPage() {
       await setDoc(chatDocRef, {
         participants: [currentUser.uid, otherUserId],
         participantDetails: [
-          { uid: currentUser.uid, displayName: currentUser.displayName, photoURL: currentUser.photoURL },
-          { uid: otherUser.uid, displayName: otherUser.displayName, photoURL: otherUser.photoURL },
+          { uid: currentUser.uid, displayName: currentUser.email, photoURL: currentUser.photoURL },
+          { uid: otherUser.id, displayName: otherUser.email, photoURL: otherUser.photoURL },
         ],
         lastMessage: message,
         lastMessageAt: serverTimestamp(),
@@ -94,7 +92,7 @@ export default function ChatPage() {
     }
   };
   
-  if (isUserLoading || !otherUser) {
+  if (isUserLoading || isLoadingOtherUser || !otherUser) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
         <Loader2 className="h-12 w-12 animate-spin" />
@@ -110,10 +108,10 @@ export default function ChatPage() {
                 <ArrowLeft />
             </Button>
              <Avatar>
-                <AvatarImage src={otherUser.photoURL || ''} alt={otherUser.displayName || ''} />
-                <AvatarFallback>{otherUser.displayName?.charAt(0).toUpperCase()}</AvatarFallback>
+                <AvatarImage src={otherUser.photoURL || ''} alt={otherUser.email || ''} />
+                <AvatarFallback>{otherUser.email?.charAt(0).toUpperCase()}</AvatarFallback>
             </Avatar>
-            <h1 className="text-xl font-bold">{otherUser.displayName}</h1>
+            <h1 className="text-xl font-bold">{otherUser.email}</h1>
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
@@ -124,7 +122,7 @@ export default function ChatPage() {
                     {msg.senderId !== currentUser?.uid && (
                         <Avatar className="h-8 w-8">
                             <AvatarImage src={otherUser.photoURL || ''} />
-                            <AvatarFallback>{otherUser.displayName?.charAt(0).toUpperCase()}</AvatarFallback>
+                            <AvatarFallback>{otherUser.email?.charAt(0).toUpperCase()}</AvatarFallback>
                         </Avatar>
                     )}
                     <div className={`max-w-xs md:max-w-md rounded-lg px-4 py-2 ${msg.senderId === currentUser?.uid ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
@@ -133,7 +131,7 @@ export default function ChatPage() {
                      {msg.senderId === currentUser?.uid && (
                         <Avatar className="h-8 w-8">
                             <AvatarImage src={currentUser?.photoURL || ''} />
-                            <AvatarFallback>{currentUser?.displayName?.charAt(0).toUpperCase()}</AvatarFallback>
+                            <AvatarFallback>{currentUser?.email?.charAt(0).toUpperCase()}</AvatarFallback>
                         </Avatar>
                     )}
                 </div>

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle, Users, Loader2, Star } from 'lucide-react';
+import { Home, Book, User as UserIcon, Loader2, Star, MoreVertical } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -13,7 +13,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -49,8 +48,6 @@ export default function HomePage() {
   useEffect(() => {
     if (!isUserLoading && !user) {
       router.replace('/');
-    } else if (!isUserLoading && user && !user.displayName) {
-      router.replace('/create-profile');
     }
   }, [user, isUserLoading, router]);
 
@@ -71,7 +68,7 @@ export default function HomePage() {
       case 'books':
         return <BooksContent />;
       case 'profile':
-        return <ProfileContent user={user} onSignOut={handleSignOut} />;
+        return <ProfileContent user={user} />;
       default:
         return <HomeContent />;
     }
@@ -85,7 +82,7 @@ export default function HomePage() {
     );
   }
 
-  const userInitial = user?.displayName?.charAt(0) || user?.email?.charAt(0) || '';
+  const userInitial = user?.email?.charAt(0) || '';
   const avatarColor = userInitial ? getRandomHslColor(userInitial) : 'hsl(var(--muted))';
 
 
@@ -102,20 +99,13 @@ export default function HomePage() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => { /* TODO: Change Profile */ }}>
-                Change Profile
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => { /* TODO: Create Post */ }}>
-                Create Post
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
                 Log Out
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Avatar className="h-9 w-9">
-            <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
+            <AvatarImage src={user?.photoURL || ''} alt={user?.email || ''} />
             <AvatarFallback style={{ backgroundColor: avatarColor }} className="text-sm">
               {userInitial.toUpperCase()}
             </AvatarFallback>
@@ -189,11 +179,10 @@ function BooksContent() {
   return (
     <div className="space-y-4">
        <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
         <Input
           type="search"
           placeholder="Search for books or authors..."
-          className="pl-12 w-full bg-background/50 border-2 border-primary/20 focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-offset-background focus-visible:ring-offset-2 h-12 rounded-full"
+          className="pl-4 w-full bg-background/50 border-2 border-primary/20 focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-offset-background focus-visible:ring-offset-2 h-12 rounded-full"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
@@ -234,21 +223,21 @@ function BooksContent() {
   )
 }
 
-function ProfileContent({ user, onSignOut }: { user: any, onSignOut: () => void }) {
+function ProfileContent({ user }: { user: any }) {
   
-  const userInitial = user?.displayName?.charAt(0) || user?.email?.charAt(0) || '';
+  const userInitial = user?.email?.charAt(0) || '';
   const avatarColor = userInitial ? getRandomHslColor(userInitial) : 'hsl(var(--muted))';
 
   return (
     <Card className="bg-card/80 backdrop-blur-sm border-border/20">
       <CardContent className="p-6 flex flex-col items-center">
         <Avatar className="h-24 w-24 mb-4 mt-8">
-          <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
+          <AvatarImage src={user?.photoURL || ''} alt={user?.email || ''} />
           <AvatarFallback className="text-3xl" style={{ backgroundColor: avatarColor }}>
             {userInitial.toUpperCase()}
             </AvatarFallback>
         </Avatar>
-        <h2 className="text-2xl font-bold">{user?.displayName}</h2>
+        <h2 className="text-2xl font-bold">{user?.email}</h2>
         <p className="text-muted-foreground">{user?.email}</p>
       </CardContent>
     </Card>

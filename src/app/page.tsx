@@ -36,14 +36,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!isUserLoading && user) {
-      // If user exists, check if they have a displayName
-      if (!user.displayName) {
-        // If not, redirect to create profile
-        router.replace('/create-profile');
-      } else {
-        // If they do, redirect to home
-        router.replace('/home');
-      }
+      router.replace('/home');
     }
   }, [user, isUserLoading, router]);
 

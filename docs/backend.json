@@ -6,22 +6,10 @@
       "type": "object",
       "description": "Represents a user of the Cosmic Sign-In application.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the User entity."
-        },
         "email": {
           "type": "string",
           "description": "User's email address.",
           "format": "email"
-        },
-        "displayName": {
-          "type": "string",
-          "description": "The user's chosen display name."
-        },
-        "displayName_lowercase": {
-          "type": "string",
-          "description": "Lowercase version of the display name for case-insensitive queries."
         },
         "photoURL": {
           "type": "string",
@@ -41,9 +29,7 @@
         }
       },
       "required": [
-        "id",
-        "email",
-        "displayName"
+        "email"
       ]
     },
     "Book": {

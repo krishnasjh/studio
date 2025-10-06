@@ -4,8 +4,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useRouter } from 'next/navigation';
-import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import { useAuth } from '@/firebase';
+import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, updateProfile } from 'firebase/auth';
+import { useAuth, useFirestore, setDocumentNonBlocking } from '@/firebase';
+import { doc } from 'firebase/firestore';
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +29,7 @@ const formSchema = z.object({
 
 export function SignInForm() {
   const auth = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -42,13 +44,10 @@ export function SignInForm() {
   const { formState: { isSubmitting } } = form;
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!auth) return;
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
-      if (userCredential.user && !userCredential.user.displayName) {
-        router.push('/create-profile');
-      } else {
-        router.push('/home');
-      }
+      await signInWithEmailAndPassword(auth, values.email, values.password);
+      router.push('/home');
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -59,16 +58,21 @@ export function SignInForm() {
   }
 
   async function handleGoogleSignIn() {
+    if (!auth || !firestore) return;
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);
-      // Check if the user is new or doesn't have a display name
-      const isNewUser = result.user.metadata.creationTime === result.user.metadata.lastSignInTime;
-      if (isNewUser || !result.user.displayName) {
-        router.push('/create-profile');
-      } else {
-        router.push('/home');
-      }
+      const user = result.user;
+      
+      const userDocRef = doc(firestore, 'users', user.uid);
+      const userProfileData = {
+          email: user.email,
+          photoURL: user.photoURL,
+      };
+      
+      setDocumentNonBlocking(userDocRef, userProfileData, { merge: true });
+
+      router.push('/home');
     } catch (error: any) {
       toast({
         variant: "destructive",

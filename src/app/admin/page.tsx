@@ -217,7 +217,6 @@ function AllUsersList() {
         <TableHeader>
           <TableRow>
             <TableHead>Avatar</TableHead>
-            <TableHead>Username</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>User ID</TableHead>
           </TableRow>
@@ -228,18 +227,17 @@ function AllUsersList() {
               <TableRow key={user.id}>
                 <TableCell>
                   <Avatar className="h-9 w-9">
-                    <AvatarImage src={user.photoURL || ''} alt={user.displayName || ''} />
-                    <AvatarFallback>{(user.displayName || user.email || 'U').charAt(0).toUpperCase()}</AvatarFallback>
+                    <AvatarImage src={user.photoURL || ''} alt={user.email || ''} />
+                    <AvatarFallback>{(user.email || 'U').charAt(0).toUpperCase()}</AvatarFallback>
                   </Avatar>
                 </TableCell>
-                <TableCell className="font-medium">{user.displayName || 'N/A'}</TableCell>
                 <TableCell>{user.email}</TableCell>
                 <TableCell className="font-mono text-xs">{user.id}</TableCell>
               </TableRow>
             ))
           ) : (
             <TableRow>
-              <TableCell colSpan={4} className="h-24 text-center">
+              <TableCell colSpan={3} className="h-24 text-center">
                 No users found.
               </TableCell>
             </TableRow>

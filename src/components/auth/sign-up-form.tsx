@@ -4,8 +4,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useRouter } from 'next/navigation';
-import { createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import { useAuth } from '@/firebase';
+import { createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, updateProfile } from 'firebase/auth';
+import { useAuth, useFirestore, setDocumentNonBlocking } from '@/firebase';
+import { doc } from 'firebase/firestore';
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +29,7 @@ const formSchema = z.object({
 
 export function SignUpForm() {
   const auth = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -42,9 +44,26 @@ export function SignUpForm() {
   const { formState: { isSubmitting } } = form;
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!auth || !firestore) return;
+
     try {
-      await createUserWithEmailAndPassword(auth, values.email, values.password);
-      router.push('/create-profile');
+      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+      const user = userCredential.user;
+      
+      // We will use the email as the display name by default
+      await updateProfile(user, {
+        displayName: user.email
+      });
+
+      const userDocRef = doc(firestore, 'users', user.uid);
+      const userProfileData = {
+          email: user.email,
+          photoURL: user.photoURL,
+      };
+      
+      setDocumentNonBlocking(userDocRef, userProfileData, { merge: true });
+      
+      router.push('/home');
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -55,10 +74,21 @@ export function SignUpForm() {
   }
 
   async function handleGoogleSignUp() {
+    if (!auth || !firestore) return;
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
-      router.push('/create-profile');
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+
+      const userDocRef = doc(firestore, 'users', user.uid);
+      const userProfileData = {
+          email: user.email,
+          photoURL: user.photoURL,
+      };
+      
+      setDocumentNonBlocking(userDocRef, userProfileData, { merge: true });
+
+      router.push('/home');
     } catch (error: any) {
       toast({
         variant: "destructive",
