@@ -24,8 +24,6 @@ import { Loader2 } from "lucide-react";
 const formSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
   password: z.string().min(8, { message: "Password must be at least 8 characters." }),
-  phone: z.string().optional(),
-  location: z.string().optional(),
 });
 
 export function SignUpForm() {
@@ -38,8 +36,6 @@ export function SignUpForm() {
     defaultValues: {
       email: "",
       password: "",
-      phone: "",
-      location: "",
     },
   });
 
@@ -48,7 +44,7 @@ export function SignUpForm() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
       await createUserWithEmailAndPassword(auth, values.email, values.password);
-      router.push('/home');
+      router.push('/create-profile');
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -62,7 +58,7 @@ export function SignUpForm() {
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
-      router.push('/home');
+      router.push('/create-profile');
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -102,32 +98,6 @@ export function SignUpForm() {
               </FormItem>
             )}
           />
-           <FormField
-            control={form.control}
-            name="phone"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Phone Number (Optional)</FormLabel>
-                <FormControl>
-                  <Input placeholder="+1 555-555-5555" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-           <FormField
-            control={form.control}
-            name="location"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Location (Optional)</FormLabel>
-                <FormControl>
-                  <Input placeholder="Milky Way Galaxy" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Create Account
@@ -142,8 +112,8 @@ export function SignUpForm() {
             <span className="bg-card px-2 text-muted-foreground">Or sign up with</span>
         </div>
       </div>
-      <Button variant="outline" className="w-full" onClick={handleGoogleSignUp}>
-        <GoogleIcon className="mr-2 h-4 w-4" />
+      <Button variant="outline" className="w-full" onClick={handleGoogleSignUp} disabled={isSubmitting}>
+        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <GoogleIcon className="mr-2 h-4 w-4" />}
         Sign up with Google
       </Button>
     </div>

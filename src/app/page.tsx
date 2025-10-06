@@ -17,15 +17,25 @@ export default function Home() {
   const router = useRouter();
 
   useEffect(() => {
+    // Firebase auth persistence handles keeping the user logged in.
+    // This effect handles the initial loading screen and redirection.
     const timer = setTimeout(() => {
       setLoading(false);
-    }, 2000);
+    }, 2000); // Show splash screen for 2 seconds
+
     return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
     if (!isUserLoading && user) {
-      router.replace('/home');
+      // If user is loaded and exists, redirect to home.
+      // The `onAuthStateChanged` listener in FirebaseProvider handles this mostly,
+      // but this is a fallback for when the component mounts with a user already in state.
+      if (!user.displayName) {
+        router.replace('/create-profile');
+      } else {
+        router.replace('/home');
+      }
     }
   }, [user, isUserLoading, router]);
 
@@ -33,8 +43,9 @@ export default function Home() {
     return <SplashScreen />;
   }
   
+  // If user object exists, it means we are in the process of redirecting.
+  // Render nothing to avoid a flash of the login page.
   if (user) {
-    // Render nothing while redirecting
     return null;
   }
 

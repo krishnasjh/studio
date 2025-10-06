@@ -19,7 +19,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { GoogleIcon } from "../icons";
 import { Separator } from "../ui/separator";
-import Link from "next/link";
 import { Loader2 } from "lucide-react";
 
 const formSchema = z.object({
@@ -44,8 +43,12 @@ export function SignInForm() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
-      await signInWithEmailAndPassword(auth, values.email, values.password);
-      router.push('/home');
+      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+      if (userCredential.user && !userCredential.user.displayName) {
+        router.push('/create-profile');
+      } else {
+        router.push('/home');
+      }
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -58,8 +61,14 @@ export function SignInForm() {
   async function handleGoogleSignIn() {
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
-      router.push('/home');
+      const result = await signInWithPopup(auth, provider);
+      // Check if the user is new or doesn't have a display name
+      const isNewUser = result.user.metadata.creationTime === result.user.metadata.lastSignInTime;
+      if (isNewUser || !result.user.displayName) {
+        router.push('/create-profile');
+      } else {
+        router.push('/home');
+      }
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -99,11 +108,6 @@ export function SignInForm() {
               </FormItem>
             )}
           />
-          <div className="flex items-center justify-end">
-            <Link href="#" className="text-sm text-primary hover:underline">
-              Forgot password?
-            </Link>
-          </div>
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Sign In
@@ -118,8 +122,8 @@ export function SignInForm() {
             <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
         </div>
       </div>
-      <Button variant="outline" className="w-full" onClick={handleGoogleSignIn}>
-        <GoogleIcon className="mr-2 h-4 w-4" />
+      <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isSubmitting}>
+        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <GoogleIcon className="mr-2 h-4 w-4" />}
         Sign in with Google
       </Button>
     </div>
