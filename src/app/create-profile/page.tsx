@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { updateProfile } from 'firebase/auth';
-import { doc, getDoc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,18 +74,18 @@ export default function CreateProfilePage() {
         displayName_lowercase: username.toLowerCase(),
         email: user.email,
         photoURL: user.photoURL,
-        uid: user.uid, // Add uid to the document
-      });
+      }, { merge: true });
 
 
       toast({ title: 'Success', description: 'Profile created successfully!' });
       router.push('/home');
 
     } catch (error: any) {
+      console.error("Profile creation error: ", error);
       toast({
         variant: 'destructive',
         title: 'Profile creation failed',
-        description: error.message,
+        description: error.message || "An unexpected error occurred.",
       });
     } finally {
       setIsSubmitting(false);
