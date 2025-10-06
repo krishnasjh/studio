@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SpaceStudyLogo } from '@/components/logo';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, setDoc, getDoc, addDoc, serverTimestamp, orderBy, limit } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Input } from '@/components/ui/input';
@@ -73,7 +73,7 @@ export default function HomePage() {
       case 'search':
         return <SearchContent />;
        case 'chat':
-        return <ChatContent />;
+        return <ChatListContent />;
       case 'profile':
         return <ProfileContent user={user} onSignOut={handleSignOut} />;
       default:
@@ -193,9 +193,7 @@ function BooksContent() {
   );
   
   const handleBookClick = (bookId: string) => {
-    // router.push(`/books/${bookId}`);
-    // Placeholder toast until page is created
-    alert(`TODO: Navigate to book detail page for ID: ${bookId}`);
+    router.push(`/books/${bookId}`);
   };
 
   return (
@@ -215,7 +213,7 @@ function BooksContent() {
         {filteredBooks?.map(book => (
           <Card key={book.id} className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20 hover:border-primary/50 transition-all cursor-pointer group" onClick={() => handleBookClick(book.id)}>
               <div className="aspect-w-3 aspect-h-4 relative">
-                <Image 
+                 <Image 
                   src={book.photoLink} 
                   alt={book.name} 
                   fill
@@ -246,22 +244,60 @@ function BooksContent() {
   )
 }
 
-function ChatContent() {
+function ChatListContent() {
+  const firestore = useFirestore();
+  const { user: currentUser } = useUser();
+  const router = useRouter();
+
+  const chatsQuery = useMemoFirebase(() => {
+    if (!firestore || !currentUser) return null;
+    return query(
+      collection(firestore, 'chats'),
+      where('participants', 'array-contains', currentUser.uid),
+      orderBy('lastMessageAt', 'desc')
+    );
+  }, [firestore, currentUser]);
+
+  const { data: chats, isLoading } = useCollection(chatsQuery);
+
+  if (isLoading) {
+    return <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>;
+  }
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Your Cosmic Conversations</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-muted-foreground">Connect with fellow explorers across the galaxy.</p>
-      </CardContent>
-    </Card>
-  )
+    <div className="space-y-4">
+      <h2 className="text-2xl font-bold">Chats</h2>
+      {chats && chats.length > 0 ? (
+        chats.map(chat => {
+          // This is a simplified user lookup. For a real app, you'd fetch user profiles.
+          const otherUserId = chat.participants.find((p: string) => p !== currentUser?.uid);
+          return (
+            <Card key={chat.id} className="p-4 flex items-center gap-4 bg-card/80 backdrop-blur-sm border-border/20 cursor-pointer hover:bg-accent" onClick={() => router.push(`/chat/${otherUserId}`)}>
+              <Avatar>
+                <AvatarFallback>{otherUserId?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
+              </Avatar>
+              <div className="flex-1">
+                <p className="font-semibold">{otherUserId}</p>
+                <p className="text-xs text-muted-foreground truncate">{chat.lastMessage}</p>
+              </div>
+            </Card>
+          );
+        })
+      ) : (
+        <div className="text-center text-muted-foreground mt-8 py-10 border-2 border-dashed rounded-lg">
+          <MessageCircle className="mx-auto h-12 w-12 text-muted-foreground" />
+          <h3 className="mt-4 text-lg font-semibold">No Chats Yet</h3>
+          <p className="mt-1 text-sm">Find a user in the search tab to start a conversation.</p>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function SearchContent() {
   const firestore = useFirestore();
   const { user: currentUser } = useUser();
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
   const { toast } = useToast();
   
@@ -291,9 +327,12 @@ function SearchContent() {
   };
   
   const handleChat = (userId: string) => {
-    toast({ title: 'Starting Chat', description: `Opening chat with user ${userId}.` });
-    // TODO: Implement chat functionality
+    router.push(`/chat/${userId}`);
   };
+
+  if (isLoading) {
+    return <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>;
+  }
 
   return (
     <div className="space-y-4">
@@ -307,7 +346,7 @@ function SearchContent() {
           onChange={(e) => setSearchTerm(e.target.value)}
         />
       </div>
-      {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>}
+      
       <div className="space-y-2">
         {filteredUsers?.map(user => (
           <Card key={user.id} className="p-4 flex items-center gap-4 bg-card/80 backdrop-blur-sm border-border/20">
@@ -349,7 +388,7 @@ function SearchContent() {
         <div className="text-center text-muted-foreground mt-8 py-10 border-2 border-dashed rounded-lg">
           <Users className="mx-auto h-12 w-12 text-muted-foreground" />
           <h3 className="mt-4 text-lg font-semibold">No Users Found</h3>
-          <p className="mt-1 text-sm">No users match your search term. Start by searching for someone!</p>
+          <p className="mt-1 text-sm">No users match your search term. Try another term or add a user from the admin panel.</p>
         </div>
       )}
     </div>

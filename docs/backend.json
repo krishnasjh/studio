@@ -150,7 +150,7 @@
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Chat",
         "type": "object",
-        "description": "Represents a chat message between users.",
+        "description": "Represents a chat conversation between users.",
         "properties": {
             "participants": {
                 "type": "array",
@@ -165,9 +165,43 @@
                 "type": "string",
                 "format": "date-time",
                 "description": "Timestamp of the last message."
+            },
+            "participantDetails": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "uid": {"type": "string"},
+                  "displayName": {"type": "string"},
+                  "photoURL": {"type": "string"}
+                },
+                "required": ["uid", "displayName"]
+              }
             }
         },
         "required": ["participants", "lastMessage", "lastMessageAt"]
+    },
+    "Message": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Message",
+      "type": "object",
+      "description": "Represents a single message within a chat.",
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "The text content of the message."
+        },
+        "senderId": {
+          "type": "string",
+          "description": "The UID of the user who sent the message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the message was sent."
+        }
+      },
+      "required": ["content", "senderId", "createdAt"]
     },
     "BookComment": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -251,6 +285,20 @@
           "$ref": "#/entities/Post"
         },
         "description": "Stores user posts, accessible by all authenticated users."
+      },
+      {
+        "path": "/chats/{chatId}",
+        "schema": {
+          "$ref": "#/entities/Chat"
+        },
+        "description": "Stores metadata about a chat conversation."
+      },
+      {
+        "path": "/chats/{chatId}/messages/{messageId}",
+        "schema": {
+            "$ref": "#/entities/Message"
+        },
+        "description": "Stores all messages for a given chat."
       }
     ]
   }
