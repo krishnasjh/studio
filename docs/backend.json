@@ -33,6 +33,41 @@
         "id",
         "email"
       ]
+    },
+    "Book": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Book",
+      "type": "object",
+      "description": "Represents a book in the Space Study library.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The title of the book."
+        },
+        "bio": {
+          "type": "string",
+          "description": "A short biography or summary of the book."
+        },
+        "author": {
+          "type": "string",
+          "description": "The author of the book."
+        },
+        "link": {
+          "type": "string",
+          "description": "A URL link to the book."
+        },
+        "photoLink": {
+          "type": "string",
+          "description": "A URL to a photo of the book cover."
+        }
+      },
+      "required": [
+        "name",
+        "bio",
+        "author",
+        "link",
+        "photoLink"
+      ]
     }
   },
   "auth": {
@@ -59,8 +94,24 @@
             }
           ]
         }
+      },
+      {
+        "path": "/books/{bookId}",
+        "definition": {
+          "entityName": "Book",
+          "schema": {
+            "$ref": "#/backend/entities/Book"
+          },
+          "description": "Stores book information for the library.",
+          "params": [
+            {
+              "name": "bookId",
+              "description": "The unique identifier of the book."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The data structure prioritizes path-based ownership for user data to simplify security rules and enhance debuggability. By storing user data directly under the `/users/{userId}` path, access control can be efficiently managed using `request.auth.uid == userId` in Firestore security rules. This approach eliminates the need for complex queries or document reads to determine ownership, thus ensuring authorization independence.  This structure avoids hierarchical authorization dependencies (`get()`), enabling secure and atomic operations. Segregation of data with differing access needs isn't applicable in this scenario as only User data is managed, adhering to structural segregation principles."
+    "reasoning": "The data structure prioritizes path-based ownership for user data to simplify security rules and enhance debuggability. By storing user data directly under the `/users/{userId}` path, access control can be efficiently managed using `request.auth.uid == userId` in Firestore security rules. This approach eliminates the need for complex queries or document reads to determine ownership, thus ensuring authorization independence.  This structure avoids hierarchical authorization dependencies (`get()`), enabling secure and atomic operations. Segregation of data with differing access needs isn't applicable in this scenario as only User data is managed, adhering to structural segregation principles. The books collection is public and can be read by any user."
   }
 }

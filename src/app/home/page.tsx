@@ -1,11 +1,11 @@
 'use client';
 
-import { useAuth, useUser } from '@/firebase';
+import { useAuth, useUser, useCollection, useMemoFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Search, User as UserIcon, LogOut, MoreVertical } from 'lucide-react';
+import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -18,6 +18,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SpaceStudyLogo } from '@/components/logo';
+import { collection, query } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import Image from 'next/image';
+import { Input } from '@/components/ui/input';
 
 export default function HomePage() {
   const { user, isUserLoading } = useUser();
@@ -44,6 +48,8 @@ export default function HomePage() {
     switch (activeTab) {
       case 'home':
         return <HomeContent />;
+      case 'books':
+        return <BooksContent />;
       case 'search':
         return <SearchContent />;
       case 'profile':
@@ -101,6 +107,10 @@ export default function HomePage() {
             <Home />
             <span className="text-xs">Home</span>
           </button>
+          <button onClick={() => setActiveTab('books')} className={`flex flex-col items-center space-y-1 ${activeTab === 'books' ? 'text-primary' : 'text-muted-foreground'}`}>
+            <Book />
+            <span className="text-xs">Books</span>
+          </button>
           <button onClick={() => setActiveTab('search')} className={`flex flex-col items-center space-y-1 ${activeTab === 'search' ? 'text-primary' : 'text-muted-foreground'}`}>
             <Search />
             <span className="text-xs">Search</span>
@@ -127,12 +137,78 @@ function HomeContent() {
   )
 }
 
+function BooksContent() {
+  const firestore = useFirestore();
+  const [searchTerm, setSearchTerm] = useState('');
+  
+  const booksQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'books'));
+  }, [firestore]);
+
+  const { data: books, isLoading } = useCollection(booksQuery);
+
+  const filteredBooks = books?.filter(book => 
+    book.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    book.author.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+        <Input
+          type="search"
+          placeholder="Search for books or authors..."
+          className="pl-10 w-full"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+        />
+      </div>
+      {isLoading && <div className="text-center"><p>Loading books...</p></div>}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {filteredBooks?.map(book => (
+          <Card key={book.id} className="overflow-hidden">
+             <a href={book.link} target="_blank" rel="noopener noreferrer">
+              <div className="aspect-[4/3] relative">
+                <Image 
+                  src={book.photoLink} 
+                  alt={book.name} 
+                  fill
+                  className="object-cover"
+                />
+              </div>
+              <CardContent className="p-4">
+                <h3 className="font-bold text-lg truncate">{book.name}</h3>
+                <p className="text-sm text-muted-foreground">by {book.author}</p>
+                <p className="text-sm mt-2 line-clamp-3">{book.bio}</p>
+              </CardContent>
+            </a>
+          </Card>
+        ))}
+      </div>
+       {filteredBooks && filteredBooks.length === 0 && !isLoading && (
+        <div className="text-center text-muted-foreground mt-8">
+          <p>No books found. Try a different search term.</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function SearchContent() {
   return (
     <Card>
       <CardContent className="p-6">
         <h2 className="text-2xl font-bold">Search the Cosmos</h2>
-        <p className="text-muted-foreground mt-2">Find new planets, stars, and galaxies. The universe is at your fingertips.</p>
+        <div className="relative mt-4">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+          <Input
+            type="search"
+            placeholder="Search for users..."
+            className="pl-10 w-full"
+          />
+        </div>
       </CardContent>
     </Card>
   )
@@ -146,7 +222,7 @@ function ProfileContent({ user, onSignOut }: { user: any, onSignOut: () => void 
             <div className="flex flex-col items-center text-center w-full">
               <Avatar className="h-24 w-24 mb-4">
                 <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
-                <AvatarFallback className="text-4xl">{user?.displayName?.charAt(0) || user?.email?.charAt(0)}</AvatarFallback>
+                <AvatarFallback className="text-3xl">{user?.displayName?.charAt(0) || user?.email?.charAt(0)}</AvatarFallback>
               </Avatar>
               <h2 className="text-2xl font-bold">{user?.displayName}</h2>
               <p className="text-muted-foreground">{user?.email}</p>
