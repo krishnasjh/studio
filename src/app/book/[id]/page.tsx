@@ -117,7 +117,7 @@ export default function BookPage() {
                 <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20">
                     {book.photoLink && (
                         <div className="aspect-video relative w-full">
-                            <Image src={book.photoLink} alt={book.name} fill objectFit="cover" />
+                            <Image src={book.photoLink} alt={book.name} layout="fill" objectFit="cover" />
                         </div>
                     )}
                     <CardHeader>
