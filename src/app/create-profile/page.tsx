@@ -63,32 +63,32 @@ export default function CreateProfilePage() {
       return;
     }
 
-    // This operation is generally safe and doesn't require complex error handling
-    await updateProfile(user, {
-      displayName: username,
-    });
+    try {
+        await updateProfile(user, {
+            displayName: username,
+        });
 
-    const userDocRef = doc(firestore, 'users', user.uid);
-    const userProfileData = {
-      displayName: username,
-      displayName_lowercase: username.toLowerCase(),
-      email: user.email,
-      photoURL: user.photoURL,
-    };
-    
-    // Use the non-blocking update function with integrated contextual error handling.
-    // The second `then` is for success, the `.catch` in the implementation handles the permission error.
-    setDocumentNonBlocking(userDocRef, userProfileData, { merge: true });
-    
-    // Assume optimistic update and navigate. The error listener will catch any issues.
-    toast({ title: 'Success', description: 'Profile created successfully!' });
-    router.push('/home');
+        const userDocRef = doc(firestore, 'users', user.uid);
+        const userProfileData = {
+            displayName: username,
+            displayName_lowercase: username.toLowerCase(),
+            email: user.email,
+            photoURL: user.photoURL,
+        };
+        
+        // Use the non-blocking set function with integrated contextual error handling.
+        setDocumentNonBlocking(userDocRef, userProfileData, { merge: true });
 
-    // We no longer need a complex try-catch here because the error is handled globally.
-    // We also don't need to set submitting to false in a `finally` block if we navigate away.
-    // However, if navigation failed, the button would stay disabled. So, it's good practice
-    // to re-enable it if the promise rejects for reasons other than permissions.
-    // For this implementation, we will rely on the global handler and optimistic navigation.
+        // Optimistically navigate. The global error handler will catch permission issues.
+        toast({ title: 'Success', description: 'Profile created successfully!' });
+        router.push('/home');
+
+    } catch (e: any) {
+        // This will catch errors from updateProfile or other unexpected issues.
+        console.error("An unexpected error occurred:", e);
+        setError('An unexpected error occurred. Please try again.');
+        setIsSubmitting(false);
+    }
   };
 
   if (isUserLoading || !user) {
