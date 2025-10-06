@@ -74,6 +74,7 @@ export default function CreateProfilePage() {
         displayName_lowercase: username.toLowerCase(),
         email: user.email,
         photoURL: user.photoURL,
+        uid: user.uid, // Add uid to the document
       });
 
 

@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, getDocs, doc, setDoc, addDoc, serverTimestamp, orderBy, limit, updateDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, setDoc, addDoc, serverTimestamp, orderBy, limit, updateDoc, getDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loader2, Send, ArrowLeft } from 'lucide-react';
@@ -32,21 +32,21 @@ export default function ChatPage() {
 
 
   useEffect(() => {
-    if (currentUser && otherUserId) {
+    if (currentUser && otherUserId && firestore) {
       const determinedChatId = getChatId(currentUser.uid, otherUserId);
       setChatId(determinedChatId);
       
       const userDocRef = doc(firestore, 'users', otherUserId);
-      getDocs(query(collection(firestore, 'users'), where('uid', '==', otherUserId))).then(snapshot => {
-        if (!snapshot.empty) {
-          setOtherUser({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() });
+      getDoc(userDocRef).then(docSnap => {
+        if (docSnap.exists()) {
+          setOtherUser({ id: docSnap.id, ...docSnap.data() });
         }
       });
     }
   }, [currentUser, otherUserId, firestore]);
 
   const messagesQuery = useMemoFirebase(() => {
-    if (!chatId) return null;
+    if (!chatId || !firestore) return null;
     return query(collection(firestore, 'chats', chatId, 'messages'), orderBy('createdAt', 'asc'), limit(50));
   }, [chatId, firestore]);
 
