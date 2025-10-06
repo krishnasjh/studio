@@ -1,155 +1,111 @@
 /**
- * @fileoverview Firestore Security Rules for Cosmic Sign-In application.
+ * @file Firebase Security Rules for Cosmic Sign-In.
  *
- * Core Philosophy:
- * This ruleset prioritizes security by enforcing strict ownership and
- * access control based on authenticated user identity. It assumes a
- * prototyping phase, with data shape left unvalidated.
+ * @core-philosophy This ruleset prioritizes user data ownership and secure collaboration.
+ *   It enforces strict access control, preventing unauthorized data access or modification.
  *
- * Data Structure:
- * - /users/{userId}: Stores public user profiles.
- * - /books/{bookId}: Stores book information. Reviews are stored as a subcollection.
- * - /chats/{chatId}: Stores chat sessions.
- * - /chats/{chatId}/messages/{messageId}: Stores messages for a specific chat.
+ * @data-structure
+ *   - /users/{userId}: Stores public user profiles.
+ *   - /books/{bookId}: Stores book information; publicly readable but owner-modifiable.
+ *   - /chats/{chatId}: Stores chat metadata; access controlled via participant lists.
+ *   - /chats/{chatId}/messages/{messageId}: Stores individual chat messages; access inherited from the parent chat.
  *
- * Key Security Decisions:
- * - User listing is disallowed to protect privacy.
- * - Only authenticated users can read/write data.
- * - Data validation is minimal to facilitate rapid prototyping.
- * - Reviews are readable by everyone but creatable by anyone.
+ * @key-security-decisions
+ *   - User listing is explicitly denied to protect user privacy.
+ *   - Public read access is granted for the /books collection.
+ *   - Chat access is managed through explicit participant lists.
+ *   - Data validation is minimal, focusing on relational integrity and authorization.
  *
- * Denormalization for Authorization:
- *  None.
- *
- * Structural Segregation:
- *  None.
+ * @denormalization-for-authorization
+ *   - The `Chat` entity includes a `participants` array to enable efficient access control for chat sessions and their messages.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Checks if the user is signed in.
-     * @return {bool} True if the user is signed in, false otherwise.
-     */
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    /**
-     * @description Checks if the authenticated user ID matches the provided user ID.
-     * @param {string} userId The user ID to compare against.
-     * @return {bool} True if the authenticated user is the owner, false otherwise.
-     */
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    /**
-     * @description Checks if the authenticated user is the owner and the resource exists.
-     * @param {string} userId The user ID to compare against.
-     * @return {bool} True if the authenticated user is the owner, false otherwise.
-     */
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
-    }
-
-    /**
-     * @description Rules for the /users collection.
-     * @path /users/{userId}
-     * @allow (create) Signed-in user creates their own profile.
-     * @deny (create) Signed-in user attempts to create another user's profile.
-     * @allow (get) Signed-in user reads their own profile.
-     * @deny (get) Signed-in user attempts to read another user's profile.
-     * @allow (update) Signed-in user updates their own profile.
-     * @deny (update) Signed-in user attempts to update another user's profile.
-     * @allow (delete) Signed-in user deletes their own profile.
-     * @deny (delete) Signed-in user attempts to delete another user's profile.
-     * @principle Enforces user-ownership.
+     * @description Secures the /users collection. Only allows creating user documents with a matching user ID.
+     *   Read (get, list) access to the /users collection is denied to prevent user enumeration.
+     * @path /databases/{database}/documents/users/{userId}
+     * @allow (create) - User with UID 'user123' can create a document at /users/user123.
+     * @deny (create) - User with UID 'user456' cannot create a document at /users/user123.
+     * @deny (get) - Any user cannot read a document at /users/user123.
+     * @deny (list) - Any user cannot list documents in /users.
+     * @principle Enforces user ownership; prevents unauthorized user creation or listing.
      */
     match /users/{userId} {
-      allow get: if isOwner(userId);
+      allow get: if false;
       allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
+      allow create: if isOwner(userId);
       allow update: if isExistingOwner(userId);
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Rules for the /books collection.
-     * @path /books/{bookId}
-     * @allow (get) Any user can read any book.
-     * @allow (create) Only signed-in users can create books, ownerId should match user id.
-     * @allow (update) Only the owner of the book can update it.
-     * @allow (delete) Only the owner of the book can delete it.
-     * @deny (create) Non-signed-in user attempts to create a book.
-     * @deny (update) Non-owner attempts to update a book.
-     * @deny (delete) Non-owner attempts to delete a book.
-     * @principle Public read, owner-only writes.
+     * @description Secures the /books collection. Allows public read access but restricts writes to owners.
+     *   Requires an 'ownerId' or 'authorId' field on each book document to enforce ownership.
+     * @path /databases/{database}/documents/books/{bookId}
+     * @allow (get, list) - Any user can read any book document.
+     * @allow (create) - User with UID 'user123' can create a book document with book.author = 'user123'.
+     * @deny (create) - User with UID 'user123' cannot create a book document with book.author = 'user456'.
+     * @allow (update) - User with UID 'user123' can update a book document where book.author = 'user123'.
+     * @deny (update) - User with UID 'user123' cannot update a book document where book.author = 'user456'.
+     * @principle Allows public reads with owner-only writes.
      */
     match /books/{bookId} {
-      allow get: if true;
-      allow list: if true;
-      allow create: if isSignedIn(); // TODO: Add owner validation once the schema is updated with an ownership field.
-      allow update: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
-      allow delete: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow get, list: if true;
+      allow create: if request.resource.data.author == request.auth.uid;
+      allow update: if isExistingOwner(resource.data.author);
+      allow delete: if isExistingOwner(resource.data.author);
     }
 
     /**
-     * @description Rules for the /books/{bookId}/reviews subcollection.
-     * @path /books/{bookId}/reviews/{reviewId}
-     * @allow (get) Any user can read any review.
-     * @allow (create) Any signed-in user can write a review.
-     * @allow (update) No one can update reviews.
-     * @allow (delete) No one can delete reviews.
-     * @deny (create) Non-signed-in user attempts to create a review.
-     * @principle Public read, authenticated creation.
-     */
-    match /books/{bookId}/reviews/{reviewId} {
-      allow get: if true;
-      allow list: if true;
-      allow create: if isSignedIn();
-      allow update: if false;
-      allow delete: if false;
-    }
-
-    /**
-     * @description Rules for the /chats collection.
-     * @path /chats/{chatId}
-     * @allow (get) Only participants of the chat can read the chat document.
-     * @allow (create) Only signed-in users can create chats with valid participant lists.
-     * @allow (update) Only participants can update the chat (e.g., lastMessage).  Only signed-in user can update document.
-     * @allow (delete) No one can delete chats.
-     * @deny (create) Non-signed-in user attempts to create a chat.
-     * @deny (get) Non-participant attempts to read a chat.
-     * @deny (update) Non-participant attempts to update a chat.
-     * @principle Shared access (closed collaborators).
+     * @description Secures the /chats collection. Access is based on the `participants` array.
+     *   Only participants can read or modify a chat document.
+     * @path /databases/{database}/documents/chats/{chatId}
+     * @allow (get, list) - User with UID 'user123' can read a chat document if 'user123' is in the `participants` array.
+     * @deny (get, list) - User with UID 'user123' cannot read a chat document if 'user123' is not in the `participants` array.
+     * @allow (create, update, delete) - User with UID 'user123' can create/update/delete a chat document if 'user123' is in the `participants` array.
+     * @principle Enforces shared access based on explicit participant lists.
      */
     match /chats/{chatId} {
-      allow get: if isSignedIn() && resource.data.participants.hasAny([request.auth.uid]);
-      allow list: if false;
-      allow create: if isSignedIn() && request.resource.data.participants is list && request.resource.data.participantDetails is list;
-      allow update: if isSignedIn() && resource.data.participants.hasAny([request.auth.uid]);
-      allow delete: if false;
-    }
+      allow get, list: if request.auth.uid in resource.data.participants;
+      allow create: if request.resource.data.participants.hasAny([request.auth.uid]);
+      allow update: if isExistingParticipant(request.auth.uid);
+      allow delete: if isExistingParticipant(request.auth.uid);
 
-    /**
-     * @description Rules for the /chats/{chatId}/messages collection.
-     * @path /chats/{chatId}/messages/{messageId}
-     * @allow (get) Only participants of the parent chat can read messages.
-     * @allow (create) Only participants of the parent chat can create messages.
-     * @allow (update) No one can update messages.
-     * @allow (delete) No one can delete messages.
-     * @deny (create) Non-signed-in user attempts to create a message.
-     * @deny (get) Non-participant attempts to read a message.
-     * @principle Shared access (closed collaborators).
-     */
-    match /chats/{chatId}/messages/{messageId} {
-        allow get: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants.hasAny([request.auth.uid]);
-        allow list: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants.hasAny([request.auth.uid]);
+      /**
+       * @description Secures the /messages subcollection within a chat.
+       *   Access is inherited from the parent chat document's `participants` array.
+       * @path /databases/{database}/documents/chats/{chatId}/messages/{messageId}
+       * @allow (get, list) - User with UID 'user123' can read a message if 'user123' is in the parent chat's `participants` array.
+       * @deny (get, list) - User with UID 'user123' cannot read a message if 'user123' is not in the parent chat's `participants` array.
+       * @allow (create, update, delete) - User with UID 'user123' can create/update/delete a message if 'user123' is in the parent chat's `participants` array.
+       * @principle Inherits shared access from the parent chat document.
+       */
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants.hasAny([request.auth.uid]);
         allow create: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants.hasAny([request.auth.uid]);
-        allow update: if false;
-        allow delete: if false;
+        allow update: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants.hasAny([request.auth.uid]) && resource != null;
+        allow delete: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants.hasAny([request.auth.uid]) && resource != null;
+      }
     }
+  }
+
+  // Helper functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return request.auth.uid == userId;
+  }
+
+  function isExistingOwner(userId) {
+    return request.auth.uid == userId && resource != null;
+  }
+
+  function isExistingParticipant(userId) {
+    return isSignedIn() && resource.data.participants.hasAny([userId]) && resource != null;
   }
 }
