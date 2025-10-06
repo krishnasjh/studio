@@ -1,73 +1,98 @@
 /**
- * @fileOverview This ruleset enforces a strict user-ownership model for user data
- *  stored under `/users/{userId}`, while allowing public read access to the books
- *  and posts collections.
+ * @file Cosmic Sign-In Firestore Security Rules
  *
- * @dataStructure
- *  - All user data is nested under `/users/{userId}`, ensuring clear ownership.
- *  - Books are stored in a top-level `/books/{bookId}` collection, publicly readable.
- *  - Posts are stored in a top-level `/posts/{postId}` collection, publicly readable.
+ * @core_philosophy This ruleset implements a mixed security model. User data is strictly controlled
+ *  by the owning user. Books and Posts are publicly readable but require authentication for
+ *  creation, updates, and deletion.
  *
- * @keySecurityDecisions
- *  - User listing is disallowed to prevent enumeration.
- *  - Books and posts collections are publicly readable but creation, modification,
- *    and deletion are not allowed, as the app is only intended to support get and list operations.
- *  - Strict ownership is enforced for user data, where only the authenticated user
- *    can read and write their own data.
+ * @data_structure
+ *  - /users/{userId}: Stores individual user profiles, accessible only to the owning user.
+ *  - /books/{bookId}: Stores book information, publicly readable but requiring authentication for writes.
+ *  - /posts/{postId}: Stores user posts, publicly readable but requiring authentication for writes.
+ *
+ * @key_security_decisions
+ *  - User listing is disallowed.
+ *  - Books and Posts collections are publicly readable.
+ *  - All write operations require user authentication.
+ *  - The rules do NOT validate data shapes, only authorization.
+ *
+ * @denormalization_for_authorization Not applicable in this scenario.
+ * @structural_segregation Not applicable in this scenario.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Enforces user-ownership for documents under `/users/{userId}`.
+     * @description Controls access to user profiles. Only the authenticated user can read, update, or delete their own profile.
      * @path /users/{userId}
-     * @allow (create) - Authenticated user with UID 'user123' can create a document at /users/user123.
-     * @allow (get, list, update, delete) - Authenticated user with UID 'user123' can read, update, and delete their own document at /users/user123.
-     * @deny (create) - Authenticated user with UID 'user456' cannot create a document at /users/user123.
-     * @deny (get, list, update, delete) - Authenticated user with UID 'user456' cannot read, update, or delete the document at /users/user123.
-     * @principle Enforces document ownership for all operations on user documents.
+     * @allow (get, create, update, delete, list) if the user's UID matches the userId in the path.
+     * @deny (get, create, update, delete, list) if the user is not authenticated or the UID does not match the userId.
+     * @principle Enforces document ownership for all operations on user profiles.
      */
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId);
-      allow update: if isExistingOwner(userId);
-      allow delete: if isExistingOwner(userId);
+      // Allow the user to read their own document.
+      allow get: if isSignedIn() && isOwner(userId);
+      // Allow the user to list their own document.
+      allow list: if isSignedIn() && isOwner(userId);
+      // Allow the user to create their own document, as long as the userId matches the authenticated user's UID.
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+      // Allow the user to update their own document if it exists.
+      allow update: if isSignedIn() && isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      // Allow the user to delete their own document if it exists.
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
     /**
-     * @description Allows public read access to the `/books` collection, with no write access.
+     * @description Controls access to book information. Books are publicly readable, but only authenticated users can create, update, or delete them.
      * @path /books/{bookId}
-     * @allow (get, list) - Any user (or unauthenticated user) can read book data.
-     * @deny (create, update, delete) - No user can create, update, or delete book data.
-     * @principle Allows public reads but restricts all write operations.
+     * @allow (get, list) to anyone.
+     * @allow (create, update, delete) only to authenticated users.
+     * @deny (create, update, delete) to unauthenticated users.
+     * @principle Allows public read access with authenticated-user-only writes.
      */
     match /books/{bookId} {
+      // Allow anyone to read book information.
       allow get, list: if true;
-      allow create, update, delete: if false;
+      // Allow authenticated users to create books.
+      allow create: if isSignedIn();
+      // Allow authenticated users to update books.
+      allow update: if isSignedIn() && resource != null;
+      // Allow authenticated users to delete books.
+      allow delete: if isSignedIn() && resource != null;
     }
 
-     /**
-      * @description Allows public read access to the `/posts` collection, with no write access.
-      * @path /posts/{postId}
-      * @allow (get, list) - Any user (or unauthenticated user) can read post data.
-      * @deny (create, update, delete) - No user can create, update, or delete post data.
-      * @principle Allows public reads but restricts all write operations.
-      */
+    /**
+     * @description Controls access to user posts. Posts are publicly readable, but only authenticated users can create, update, or delete them.
+     * @path /posts/{postId}
+     * @allow (get, list) to anyone.
+     * @allow (create, update, delete) only to authenticated users.
+     * @deny (create, update, delete) to unauthenticated users.
+     * @principle Allows public read access with authenticated-user-only writes.
+     */
     match /posts/{postId} {
-        allow get, list: if true;
-        allow create, update, delete: if false;
+      // Allow anyone to read posts.
+      allow get, list: if true;
+      // Allow authenticated users to create posts.
+      allow create: if isSignedIn();
+      // Allow authenticated users to update posts.
+      allow update: if isSignedIn() && resource != null;
+      // Allow authenticated users to delete posts.
+      allow delete: if isSignedIn() && resource != null;
     }
 
+    // --- Helper functions ---
+    // Checks if the user is signed in.
     function isSignedIn() {
       return request.auth != null;
     }
 
+    // Checks if the requesting user is the owner of the document.
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return request.auth.uid == userId;
     }
 
+    // Checks if the requesting user is the owner of the document and if the document exists.
     function isExistingOwner(userId) {
       return isOwner(userId) && resource != null;
     }
