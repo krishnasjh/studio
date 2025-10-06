@@ -260,7 +260,7 @@ function SearchContent() {
   const { data: users, isLoading } = useCollection(usersQuery);
 
   const filteredUsers = users?.filter(user => 
-    user.displayName.toLowerCase().includes(searchTerm.toLowerCase())
+    user.displayName && user.displayName.toLowerCase().includes(searchTerm.toLowerCase())
   );
   
   return (
@@ -281,8 +281,8 @@ function SearchContent() {
           <Card key={user.id} className="p-4 flex items-center gap-4 bg-card/80 backdrop-blur-sm border-border/20">
              <Avatar>
                 <AvatarImage src={user.photoURL || ''} alt={user.displayName || ''} />
-                <AvatarFallback style={{ backgroundColor: getRandomHslColor(user.displayName) }}>
-                  {user.displayName.charAt(0).toUpperCase()}
+                <AvatarFallback style={{ backgroundColor: user.displayName ? getRandomHslColor(user.displayName) : '' }}>
+                  {user.displayName ? user.displayName.charAt(0).toUpperCase() : ''}
                 </AvatarFallback>
               </Avatar>
               <div>
