@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Book, User as UserIcon, Loader2, Star, MoreVertical, Search, MessageSquare } from 'lucide-react';
+import { Home, Book, User as UserIcon, Loader2, Star, MoreVertical } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SpaceStudyLogo } from '@/components/logo';
-import { collection, query, where, orderBy } from 'firebase/firestore';
+import { collection, query } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Input } from '@/components/ui/input';
@@ -174,8 +174,8 @@ function BooksContent() {
   const { data: books, isLoading } = useCollection(booksQuery);
 
   const filteredBooks = books?.filter(book => 
-    book.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    book.author.toLowerCase().includes(searchTerm.toLowerCase())
+    (book.name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+    (book.author?.toLowerCase() || '').includes(searchTerm.toLowerCase())
   );
   
   const handleBookClick = (bookId: string) => {
@@ -212,9 +212,9 @@ function BooksContent() {
                 <p className="text-xs text-muted-foreground">by {book.author}</p>
                  <div className="flex items-center gap-1 mt-2">
                     {[...Array(5)].map((_, i) => (
-                      <Star key={i} className="h-4 w-4 text-yellow-400 fill-current" />
+                      <Star key={i} className={`h-4 w-4 ${i < book.rating ? 'text-yellow-400 fill-current' : 'text-gray-500'}`} />
                     ))}
-                     <span className="text-xs text-muted-foreground ml-1">(4.5)</span>
+                     <span className="text-xs text-muted-foreground ml-1">({book.rating.toFixed(1)})</span>
                 </div>
               </CardContent>
           </Card>
@@ -250,71 +250,4 @@ function ProfileContent({ user }: { user: any }) {
       </CardContent>
     </Card>
   )
-}
-
-function SearchContent() {
-  const firestore = useFirestore();
-  const { user: currentUser } = useUser();
-  const router = useRouter();
-  const [searchTerm, setSearchTerm] = useState('');
-
-  const usersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'users'));
-  }, [firestore]);
-
-  const { data: users, isLoading } = useCollection(usersQuery);
-
-  const filteredUsers = users?.filter(user =>
-    user.id !== currentUser?.uid && (
-      user.displayName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.email?.toLowerCase().includes(searchTerm.toLowerCase())
-    )
-  );
-  
-  const handleUserClick = (userId: string) => {
-    router.push(`/chat/${userId}`);
-  };
-
-  const userInitial = (user: any) => user?.displayName?.charAt(0) || user?.email?.charAt(0) || '';
-  
-  return (
-    <div className="space-y-4">
-      <div className="relative">
-        <Input
-          type="search"
-          placeholder="Search for users..."
-          className="pl-4 w-full bg-background/50 border-2 border-primary/20 focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-offset-background focus-visible:ring-offset-2 h-12 rounded-full"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-      </div>
-      {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>}
-      <div className="space-y-2">
-        {filteredUsers?.map(user => (
-          <Card key={user.id} className="bg-card/80 backdrop-blur-sm border-border/20 hover:border-primary/50 transition-all cursor-pointer" onClick={() => handleUserClick(user.id)}>
-            <CardContent className="p-3 flex items-center gap-4">
-              <Avatar className="h-10 w-10">
-                <AvatarImage src={user.photoURL || ''} alt={user.displayName || ''} />
-                <AvatarFallback style={{ backgroundColor: getRandomHslColor(userInitial(user)) }}>
-                  {userInitial(user).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="font-semibold">{user.displayName}</p>
-                <p className="text-sm text-muted-foreground">{user.email}</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      {filteredUsers && filteredUsers.length === 0 && !isLoading && (
-        <div className="text-center text-muted-foreground mt-8 py-10 border-2 border-dashed rounded-lg">
-          <UserIcon className="mx-auto h-12 w-12 text-muted-foreground" />
-          <h3 className="mt-4 text-lg font-semibold">No Users Found</h3>
-          <p className="mt-1 text-sm">No users match your search.</p>
-        </div>
-      )}
-    </div>
-  );
 }
