@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle, Users, Loader2, Send, UserPlus } from 'lucide-react';
+import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle, Users, Loader2, Send, UserPlus, Star } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -177,6 +177,7 @@ function HomeContent() {
 
 function BooksContent() {
   const firestore = useFirestore();
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
   
   const booksQuery = useMemoFirebase(() => {
@@ -190,6 +191,12 @@ function BooksContent() {
     book.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     book.author.toLowerCase().includes(searchTerm.toLowerCase())
   );
+  
+  const handleBookClick = (bookId: string) => {
+    // router.push(`/books/${bookId}`);
+    // Placeholder toast until page is created
+    alert(`TODO: Navigate to book detail page for ID: ${bookId}`);
+  };
 
   return (
     <div className="space-y-4">
@@ -204,11 +211,10 @@ function BooksContent() {
         />
       </div>
       {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {filteredBooks?.map(book => (
-          <Card key={book.id} className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20 hover:border-primary/50 transition-all">
-             <a href={book.link} target="_blank" rel="noopener noreferrer">
-              <div className="aspect-[4/3] relative">
+          <Card key={book.id} className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20 hover:border-primary/50 transition-all cursor-pointer group" onClick={() => handleBookClick(book.id)}>
+              <div className="aspect-w-3 aspect-h-4 relative">
                 <Image 
                   src={book.photoLink} 
                   alt={book.name} 
@@ -216,12 +222,16 @@ function BooksContent() {
                   className="object-cover"
                 />
               </div>
-              <CardContent className="p-4">
-                <h3 className="font-bold text-lg truncate">{book.name}</h3>
-                <p className="text-sm text-muted-foreground">by {book.author}</p>
-                <p className="text-sm mt-2 line-clamp-3">{book.bio}</p>
+              <CardContent className="p-3">
+                <h3 className="font-bold text-base truncate group-hover:text-primary">{book.name}</h3>
+                <p className="text-xs text-muted-foreground">by {book.author}</p>
+                 <div className="flex items-center gap-1 mt-2">
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} className="h-4 w-4 text-yellow-400 fill-current" />
+                    ))}
+                     <span className="text-xs text-muted-foreground ml-1">(4.5)</span>
+                </div>
               </CardContent>
-            </a>
           </Card>
         ))}
       </div>
@@ -260,12 +270,15 @@ function SearchContent() {
     return query(collection(firestore, 'users'));
   }, [firestore]);
 
-  const { data: users, isLoading } = useCollection(usersQuery);
+  const { data: allUsers, isLoading } = useCollection(usersQuery);
+  
+  const filteredUsers = searchTerm
+    ? allUsers?.filter(user => 
+        user.id !== currentUser?.uid &&
+        user.displayName && user.displayName.toLowerCase().includes(searchTerm.toLowerCase())
+      )
+    : allUsers?.filter(user => user.id !== currentUser?.uid);
 
-  const filteredUsers = users?.filter(user => 
-    user.id !== currentUser?.uid && // Exclude current user from the list
-    user.displayName && user.displayName.toLowerCase().includes(searchTerm.toLowerCase())
-  );
 
   const handleSendFriendRequest = (userId: string) => {
     toast({ title: 'Friend Request Sent', description: `Your request to user ${userId} has been sent.` });
@@ -336,7 +349,7 @@ function SearchContent() {
         <div className="text-center text-muted-foreground mt-8 py-10 border-2 border-dashed rounded-lg">
           <Users className="mx-auto h-12 w-12 text-muted-foreground" />
           <h3 className="mt-4 text-lg font-semibold">No Users Found</h3>
-          <p className="mt-1 text-sm">No users match your search term.</p>
+          <p className="mt-1 text-sm">No users match your search term. Start by searching for someone!</p>
         </div>
       )}
     </div>

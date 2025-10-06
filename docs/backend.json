@@ -168,6 +168,58 @@
             }
         },
         "required": ["participants", "lastMessage", "lastMessageAt"]
+    },
+    "BookComment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Book Comment",
+      "type": "object",
+      "description": "Represents a comment on a book.",
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "The text content of the comment."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "The ID of the user who wrote the comment."
+        },
+        "bookId": {
+          "type": "string",
+          "description": "The ID of the book this comment belongs to."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the comment was created."
+        }
+      },
+      "required": ["content", "authorId", "bookId", "createdAt"]
+    },
+    "BookRating": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Book Rating",
+      "type": "object",
+      "description": "Represents a user's rating for a book.",
+      "properties": {
+        "rating": {
+          "type": "number",
+          "description": "The rating value, from 1 to 5."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "The ID of the user who gave the rating."
+        },
+        "bookId": {
+          "type": "string",
+          "description": "The ID of the book being rated."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the rating was given."
+        }
+      },
+      "required": ["rating", "authorId", "bookId", "createdAt"]
     }
   },
   "auth": {
