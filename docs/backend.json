@@ -50,6 +50,14 @@
         "photoLink": {
           "type": "string",
           "format": "uri"
+        },
+        "rating": {
+          "type": "number",
+          "description": "A rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "description": "A comment about the book."
         }
       },
       "required": [

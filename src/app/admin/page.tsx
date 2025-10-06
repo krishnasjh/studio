@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Star, ExternalLink } from 'lucide-react';
 import { addDocumentNonBlocking } from '@/firebase';
 import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -73,12 +73,26 @@ function AddBookForm() {
     const [bookAuthor, setBookAuthor] = useState('');
     const [bookLink, setBookLink] = useState('');
     const [bookPhotoLink, setBookPhotoLink] = useState('');
+    const [rating, setRating] = useState(0);
+    const [comment, setComment] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const booksCollectionRef = useMemoFirebase(() => {
         if (!firestore) return null;
         return collection(firestore, 'books');
     }, [firestore]);
+
+    const handleOpenLink = () => {
+        if (bookLink) {
+            window.open(bookLink, '_blank', 'noopener,noreferrer');
+        } else {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Please enter a book link first.',
+            });
+        }
+    }
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -108,6 +122,8 @@ function AddBookForm() {
             author: bookAuthor,
             link: bookLink,
             photoLink: bookPhotoLink,
+            rating: rating,
+            comment: comment,
         };
 
         addDocumentNonBlocking(booksCollectionRef, newBook).then(() => {
@@ -121,6 +137,8 @@ function AddBookForm() {
             setBookAuthor('');
             setBookLink('');
             setBookPhotoLink('');
+            setRating(0);
+            setComment('');
         }).catch((error: any) => {
              toast({
                 variant: 'destructive',
@@ -166,14 +184,19 @@ function AddBookForm() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="bookLink">Book Link</Label>
-              <Input
-                id="bookLink"
-                type="url"
-                value={bookLink}
-                onChange={(e) => setBookLink(e.target.value)}
-                placeholder="https://example.com/book"
-                required
-              />
+              <div className="flex items-center gap-2">
+                <Input
+                    id="bookLink"
+                    type="url"
+                    value={bookLink}
+                    onChange={(e) => setBookLink(e.target.value)}
+                    placeholder="https://example.com/book"
+                    required
+                />
+                <Button type="button" variant="outline" size="icon" onClick={handleOpenLink} aria-label="Open link in new tab">
+                    <ExternalLink className="h-4 w-4"/>
+                </Button>
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="bookPhotoLink">Book Photo Link</Label>
@@ -184,6 +207,27 @@ function AddBookForm() {
                 onChange={(e) => setBookPhotoLink(e.target.value)}
                 placeholder="https://example.com/photo.jpg"
                 required
+              />
+            </div>
+            <div className="space-y-2">
+                <Label>Rating</Label>
+                <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                        key={star}
+                        className={`h-6 w-6 cursor-pointer ${rating >= star ? 'text-yellow-400 fill-yellow-400' : 'text-gray-400'}`}
+                        onClick={() => setRating(star)}
+                        />
+                    ))}
+                </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="comment">Comment</Label>
+              <Textarea
+                id="comment"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Add a comment about the book..."
               />
             </div>
             <Button type="submit" className="w-full" disabled={isSubmitting || !user}>
