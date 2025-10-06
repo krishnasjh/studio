@@ -47,23 +47,8 @@ export function SignUpForm() {
     if (!auth || !firestore) return;
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
-      const user = userCredential.user;
-      
-      // We will use the email as the display name by default
-      await updateProfile(user, {
-        displayName: user.email
-      });
-
-      const userDocRef = doc(firestore, 'users', user.uid);
-      const userProfileData = {
-          email: user.email,
-          photoURL: user.photoURL,
-      };
-      
-      setDocumentNonBlocking(userDocRef, userProfileData, { merge: true });
-      
-      router.push('/home');
+      await createUserWithEmailAndPassword(auth, values.email, values.password);
+      router.push('/create-profile');
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -83,12 +68,20 @@ export function SignUpForm() {
       const userDocRef = doc(firestore, 'users', user.uid);
       const userProfileData = {
           email: user.email,
+          displayName: user.displayName,
           photoURL: user.photoURL,
       };
       
+      // Use setDoc with merge:true to create or update the user document
       setDocumentNonBlocking(userDocRef, userProfileData, { merge: true });
 
-      router.push('/home');
+      // If google user has a display name, send to home, otherwise to create profile
+      if (user.displayName) {
+        router.push('/home');
+      } else {
+        router.push('/create-profile');
+      }
+
     } catch (error: any) {
       toast({
         variant: "destructive",

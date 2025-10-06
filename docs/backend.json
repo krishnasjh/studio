@@ -11,21 +11,17 @@
           "description": "User's email address.",
           "format": "email"
         },
+        "displayName": {
+          "type": "string",
+          "description": "The user's chosen display name."
+        },
+        "displayName_lowercase": {
+          "type": "string",
+          "description": "Lowercase version of the display name for searching."
+        },
         "photoURL": {
           "type": "string",
           "description": "URL of the user's profile picture."
-        },
-        "phoneNumber": {
-          "type": "string",
-          "description": "User's phone number."
-        },
-        "location": {
-          "type": "string",
-          "description": "User's location."
-        },
-        "googleId": {
-          "type": "string",
-          "description": "User's Google ID (if they signed up with Google)."
         }
       },
       "required": [
@@ -76,6 +72,17 @@
           },
           "description": "An array of user UIDs participating in the chat."
         },
+         "participantDetails": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uid": { "type": "string" },
+              "displayName": { "type": "string" },
+              "photoURL": { "type": "string" }
+            }
+          }
+        },
         "lastMessage": {
           "type": "string",
           "description": "The content of the last message sent in the chat."
@@ -87,7 +94,8 @@
         }
       },
       "required": [
-        "participants"
+        "participants",
+        "participantDetails"
       ]
     },
     "Message": {
