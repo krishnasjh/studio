@@ -23,7 +23,7 @@ export default function AdminPage() {
   
   useEffect(() => {
     // When the page loads, if there is no user, sign in anonymously.
-    if (!isUserLoading && !user) {
+    if (!isUserLoading && !user && auth) {
       initiateAnonymousSignIn(auth);
     }
   }, [auth, user, isUserLoading]);
@@ -75,7 +75,10 @@ function AddBookForm() {
     const [bookPhotoLink, setBookPhotoLink] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const booksCollection = collection(firestore, 'books');
+    const booksCollectionRef = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'books');
+    }, [firestore]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -88,11 +91,11 @@ function AddBookForm() {
         return;
         }
         
-        if (!user) {
+        if (!user || !booksCollectionRef) {
             toast({
             variant: 'destructive',
             title: 'Authentication Error',
-            description: 'Not authenticated. Please wait a moment and try again.',
+            description: 'Not authenticated or database not ready. Please wait a moment and try again.',
         });
         return;
         }
@@ -100,35 +103,33 @@ function AddBookForm() {
         setIsSubmitting(true);
         
         const newBook = {
-        name: bookName,
-        bio: bookBio,
-        author: bookAuthor,
-        link: bookLink,
-        photoLink: bookPhotoLink,
+            name: bookName,
+            bio: bookBio,
+            author: bookAuthor,
+            link: bookLink,
+            photoLink: bookPhotoLink,
         };
 
-        try {
-        addDocumentNonBlocking(booksCollection, newBook);
-
-        toast({
-            title: 'Success',
-            description: 'Book added successfully!',
+        addDocumentNonBlocking(booksCollectionRef, newBook).then(() => {
+            toast({
+                title: 'Success',
+                description: 'Book added successfully!',
+            });
+            // Clear form
+            setBookName('');
+            setBookBio('');
+            setBookAuthor('');
+            setBookLink('');
+            setBookPhotoLink('');
+        }).catch((error: any) => {
+             toast({
+                variant: 'destructive',
+                title: 'Uh oh! Something went wrong.',
+                description: error.message || 'Could not add book.',
+            });
+        }).finally(() => {
+            setIsSubmitting(false);
         });
-        // Clear form
-        setBookName('');
-        setBookBio('');
-        setBookAuthor('');
-        setBookLink('');
-        setBookPhotoLink('');
-        } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: 'Uh oh! Something went wrong.',
-            description: error.message || 'Could not add book.',
-        });
-        } finally {
-        setIsSubmitting(false);
-        }
     };
 
     return (

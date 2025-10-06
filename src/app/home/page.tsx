@@ -56,6 +56,7 @@ export default function HomePage() {
   }, [user, isUserLoading, router]);
 
   const handleSignOut = async () => {
+    if (!auth) return;
     try {
       await signOut(auth);
       router.replace('/');
@@ -193,7 +194,9 @@ function BooksContent() {
   );
   
   const handleBookClick = (bookId: string) => {
-    router.push(`/books/${bookId}`);
+    // This will be built out in a future step.
+    // router.push(`/books/${bookId}`);
+    console.log(`Navigating to book ${bookId}`);
   };
 
   return (
@@ -211,17 +214,17 @@ function BooksContent() {
       {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>}
       <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {filteredBooks?.map(book => (
-          <Card key={book.id} className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20 hover:border-primary/50 transition-all cursor-pointer group" onClick={() => handleBookClick(book.id)}>
-              <div className="aspect-w-3 aspect-h-4 relative">
+          <Card key={book.id} className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20 hover:border-primary/50 transition-all cursor-pointer group grid grid-cols-3 gap-3" onClick={() => handleBookClick(book.id)}>
+              <div className="aspect-w-3 aspect-h-4 relative col-span-1">
                  <Image 
                   src={book.photoLink} 
                   alt={book.name} 
                   fill
-                  className="object-cover"
+                  className="object-cover rounded-l-lg"
                 />
               </div>
-              <CardContent className="p-3">
-                <h3 className="font-bold text-base truncate group-hover:text-primary">{book.name}</h3>
+              <CardContent className="p-3 col-span-2">
+                <h3 className="font-bold text-sm truncate group-hover:text-primary">{book.name}</h3>
                 <p className="text-xs text-muted-foreground">by {book.author}</p>
                  <div className="flex items-center gap-1 mt-2">
                     {[...Array(5)].map((_, i) => (
@@ -263,21 +266,26 @@ function ChatListContent() {
   if (isLoading) {
     return <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>;
   }
+  
+  const getOtherParticipant = (chat: any) => {
+    if (!currentUser || !chat.participantDetails) return null;
+    return chat.participantDetails.find((p: any) => p.uid !== currentUser.uid);
+  }
 
   return (
     <div className="space-y-4">
       <h2 className="text-2xl font-bold">Chats</h2>
       {chats && chats.length > 0 ? (
         chats.map(chat => {
-          // This is a simplified user lookup. For a real app, you'd fetch user profiles.
-          const otherUserId = chat.participants.find((p: string) => p !== currentUser?.uid);
+          const otherUser = getOtherParticipant(chat);
           return (
-            <Card key={chat.id} className="p-4 flex items-center gap-4 bg-card/80 backdrop-blur-sm border-border/20 cursor-pointer hover:bg-accent" onClick={() => router.push(`/chat/${otherUserId}`)}>
+            <Card key={chat.id} className="p-4 flex items-center gap-4 bg-card/80 backdrop-blur-sm border-border/20 cursor-pointer hover:bg-accent" onClick={() => router.push(`/chat/${otherUser?.uid}`)}>
               <Avatar>
-                <AvatarFallback>{otherUserId?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
+                 <AvatarImage src={otherUser?.photoURL || ''} alt={otherUser?.displayName || ''} />
+                <AvatarFallback>{otherUser?.displayName?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
               </Avatar>
-              <div className="flex-1">
-                <p className="font-semibold">{otherUserId}</p>
+              <div className="flex-1 overflow-hidden">
+                <p className="font-semibold truncate">{otherUser?.displayName || 'Unknown User'}</p>
                 <p className="text-xs text-muted-foreground truncate">{chat.lastMessage}</p>
               </div>
             </Card>
@@ -303,6 +311,8 @@ function SearchContent() {
   
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
+    // We fetch all users, then filter client-side.
+    // For large user bases, a server-side search solution would be better.
     return query(collection(firestore, 'users'));
   }, [firestore]);
 
@@ -330,10 +340,6 @@ function SearchContent() {
     router.push(`/chat/${userId}`);
   };
 
-  if (isLoading) {
-    return <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>;
-  }
-
   return (
     <div className="space-y-4">
        <div className="relative">
@@ -347,8 +353,10 @@ function SearchContent() {
         />
       </div>
       
+      {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>}
+
       <div className="space-y-2">
-        {filteredUsers?.map(user => (
+        {!isLoading && filteredUsers?.map(user => (
           <Card key={user.id} className="p-4 flex items-center gap-4 bg-card/80 backdrop-blur-sm border-border/20">
              <Avatar>
                 <AvatarImage src={user.photoURL || ''} alt={user.displayName || ''} />
@@ -384,11 +392,11 @@ function SearchContent() {
           </Card>
         ))}
       </div>
-       {filteredUsers && filteredUsers.length === 0 && !isLoading && (
+       {!isLoading && filteredUsers && filteredUsers.length === 0 && (
         <div className="text-center text-muted-foreground mt-8 py-10 border-2 border-dashed rounded-lg">
           <Users className="mx-auto h-12 w-12 text-muted-foreground" />
           <h3 className="mt-4 text-lg font-semibold">No Users Found</h3>
-          <p className="mt-1 text-sm">No users match your search term. Try another term or add a user from the admin panel.</p>
+          <p className="mt-1 text-sm">No users match your search term. Try another term.</p>
         </div>
       )}
     </div>
