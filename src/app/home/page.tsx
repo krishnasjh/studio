@@ -253,13 +253,13 @@ function ChatListContent() {
   const router = useRouter();
 
   const chatsQuery = useMemoFirebase(() => {
-    if (!firestore || !currentUser) return null;
+    if (!firestore || !currentUser?.uid) return null;
     return query(
       collection(firestore, 'chats'),
       where('participants', 'array-contains', currentUser.uid),
       orderBy('lastMessageAt', 'desc')
     );
-  }, [firestore, currentUser]);
+  }, [firestore, currentUser?.uid]);
 
   const { data: chats, isLoading } = useCollection(chatsQuery);
 
