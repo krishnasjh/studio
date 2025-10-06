@@ -71,8 +71,6 @@ export default function HomePage() {
         return <BooksContent />;
       case 'search':
         return <SearchContent />;
-      case 'chat':
-        return <ChatListContent />;
       case 'profile':
         return <ProfileContent user={user} />;
       default:
@@ -143,10 +141,6 @@ export default function HomePage() {
           <button onClick={() => setActiveTab('search')} className={`flex flex-col items-center space-y-1 ${activeTab === 'search' ? 'text-primary' : 'text-muted-foreground'}`}>
             <Search />
             <span className="text-xs">Search</span>
-          </button>
-          <button onClick={() => setActiveTab('chat')} className={`flex flex-col items-center space-y-1 ${activeTab === 'chat' ? 'text-primary' : 'text-muted-foreground'}`}>
-            <MessageSquare />
-            <span className="text-xs">Chat</span>
           </button>
           <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center space-y-1 ${activeTab === 'profile' ? 'text-primary' : 'text-muted-foreground'}`}>
             <UserIcon />
@@ -327,79 +321,6 @@ function SearchContent() {
           <p className="mt-1 text-sm">No users match your search.</p>
         </div>
       )}
-    </div>
-  );
-}
-
-function ChatListContent() {
-  const firestore = useFirestore();
-  const { user: currentUser } = useUser();
-  const router = useRouter();
-
-  const chatsQuery = useMemoFirebase(() => {
-    if (!firestore || !currentUser?.uid) return null;
-    return query(
-      collection(firestore, 'chats'), 
-      where('participants', 'array-contains', currentUser.uid),
-      orderBy('lastMessageAt', 'desc')
-    );
-  }, [firestore, currentUser?.uid]);
-
-  const { data: chats, isLoading } = useCollection(chatsQuery);
-
-  const getOtherParticipant = (chat: any) => {
-    if (!currentUser) return null;
-    return chat.participantDetails.find((p: any) => p.uid !== currentUser.uid);
-  };
-  
-  const handleChatClick = (otherUserId: string) => {
-    router.push(`/chat/${otherUserId}`);
-  }
-
-  if (isLoading) {
-    return <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>;
-  }
-  
-  return (
-    <div className="space-y-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>Chats</CardTitle>
-          <CardDescription>Your recent conversations.</CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="space-y-1">
-            {chats && chats.length > 0 ? (
-              chats.map(chat => {
-                const otherParticipant = getOtherParticipant(chat);
-                if (!otherParticipant) return null;
-                const avatarInitial = otherParticipant.displayName?.charAt(0) || otherParticipant.email?.charAt(0) || 'U';
-
-                return (
-                  <div key={chat.id} onClick={() => handleChatClick(otherParticipant.uid)} className="flex items-center gap-4 p-3 hover:bg-muted/50 cursor-pointer rounded-lg mx-2 transition-colors">
-                    <Avatar className="h-12 w-12">
-                       <AvatarImage src={otherParticipant.photoURL || ''} alt={otherParticipant.displayName || ''} />
-                       <AvatarFallback style={{ backgroundColor: getRandomHslColor(avatarInitial) }}>
-                         {avatarInitial.toUpperCase()}
-                       </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 truncate">
-                       <p className="font-semibold truncate">{otherParticipant.displayName || otherParticipant.email}</p>
-                       <p className="text-sm text-muted-foreground truncate">{chat.lastMessage}</p>
-                    </div>
-                  </div>
-                )
-              })
-            ) : (
-               <div className="text-center text-muted-foreground p-10">
-                 <MessageSquare className="mx-auto h-12 w-12 text-muted-foreground" />
-                 <h3 className="mt-4 text-lg font-semibold">No Chats Yet</h3>
-                 <p className="mt-1 text-sm">Start a conversation from the Search tab.</p>
-               </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }
