@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Book, User as UserIcon, Loader2, Star, MoreVertical, ExternalLink } from 'lucide-react';
+import { Home, Book, User as UserIcon, Loader2, Star, MoreVertical, ExternalLink, Share2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -21,6 +21,7 @@ import { collection, query } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
 
 // Helper function to generate a random HSL color
 const getRandomHslColor = (text: string) => {
@@ -44,6 +45,7 @@ export default function HomePage() {
   const auth = useAuth();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('home');
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -60,6 +62,40 @@ export default function HomePage() {
       router.replace('/');
     } catch (error) {
       console.error('Error signing out:', error);
+    }
+  };
+
+  const handleShareApp = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Space Study',
+          text: 'Check out Space Study, a great place to discover new books!',
+          url: window.location.origin,
+        });
+      } catch (error) {
+        console.error('Error sharing app:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Could not share',
+          description: 'There was an error trying to share the app.',
+        });
+      }
+    } else {
+      // Fallback for browsers that don't support the Web Share API
+      try {
+        await navigator.clipboard.writeText(window.location.origin);
+        toast({
+          title: 'Link Copied!',
+          description: 'App link copied to your clipboard.',
+        });
+      } catch (error) {
+         toast({
+          variant: 'destructive',
+          title: 'Could not copy link',
+          description: 'Could not copy the link to your clipboard.',
+        });
+      }
     }
   };
 
@@ -103,7 +139,12 @@ export default function HomePage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => setActiveTab('profile')}>
+                <UserIcon className="mr-2" />
                 Profile
+              </DropdownMenuItem>
+               <DropdownMenuItem onClick={handleShareApp}>
+                <Share2 className="mr-2" />
+                Share App
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
@@ -251,3 +292,5 @@ function ProfileContent({ user }: { user: any }) {
     </Card>
   )
 }
+
+    
