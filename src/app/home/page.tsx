@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle, Users, Loader2 } from 'lucide-react';
+import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle, Users, Loader2, Send, UserPlus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -22,6 +22,7 @@ import { collection, query } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
 
 // Helper function to generate a random HSL color
 const getRandomHslColor = (text: string) => {
@@ -250,7 +251,9 @@ function ChatContent() {
 
 function SearchContent() {
   const firestore = useFirestore();
+  const { user: currentUser } = useUser();
   const [searchTerm, setSearchTerm] = useState('');
+  const { toast } = useToast();
   
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -260,9 +263,25 @@ function SearchContent() {
   const { data: users, isLoading } = useCollection(usersQuery);
 
   const filteredUsers = users?.filter(user => 
+    user.id !== currentUser?.uid && // Exclude current user from the list
     user.displayName && user.displayName.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const handleSendFriendRequest = (userId: string) => {
+    toast({ title: 'Friend Request Sent', description: `Your request to user ${userId} has been sent.` });
+    // TODO: Implement actual friend request logic
+  };
+
+  const handleOpenProfile = (userId: string) => {
+    toast({ title: 'Opening Profile', description: `Navigating to profile of user ${userId}.` });
+    // TODO: Implement navigation to user profile page
+  };
   
+  const handleChat = (userId: string) => {
+    toast({ title: 'Starting Chat', description: `Opening chat with user ${userId}.` });
+    // TODO: Implement chat functionality
+  };
+
   return (
     <div className="space-y-4">
        <div className="relative">
@@ -285,10 +304,31 @@ function SearchContent() {
                   {user.displayName ? user.displayName.charAt(0).toUpperCase() : ''}
                 </AvatarFallback>
               </Avatar>
-              <div>
+              <div className="flex-1">
                 <p className="font-semibold">{user.displayName}</p>
                 <p className="text-xs text-muted-foreground">{user.email}</p>
               </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <MoreVertical className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => handleChat(user.id)}>
+                    <MessageCircle className="mr-2 h-4 w-4" />
+                    <span>Chat</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleSendFriendRequest(user.id)}>
+                    <UserPlus className="mr-2 h-4 w-4" />
+                    <span>Send friend request</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleOpenProfile(user.id)}>
+                    <UserIcon className="mr-2 h-4 w-4" />
+                    <span>Open profile</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
           </Card>
         ))}
       </div>
