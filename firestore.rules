@@ -1,56 +1,125 @@
 /**
- * @file Cosmic Sign-In Firestore Security Rules
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a mixed security model, balancing public readability with user-based write restrictions.
  *
- * @core_philosophy This ruleset enforces a strict user-ownership model for user profiles.
- *  Only the authenticated user can access their own profile data. Listing all users is explicitly forbidden.
- * @data_structure User profiles are stored under the `/users/{userId}` path, ensuring each user's data is isolated.
- * @key_security_decisions Listing the `/users` collection is disallowed to prevent unauthorized access to user data.
- * @denormalization Not applicable in this simple data model.
- * @structural_segregation Not applicable in this simple data model.
+ * Data Structure:
+ * - /users/{userId}: Stores public user profiles, accessible to all authenticated users. Only the user can modify their own profile.
+ * - /books: Stores book information, publicly readable but writable by no one.
+ * - /chats/{chatId}: Stores chat metadata. Only participants can read and write chat metadata.
+ * - /chats/{chatId}/messages/{messageId}: Stores messages within a chat. Only participants can read messages.
+ *
+ * Key Security Decisions:
+ * - User listing is enabled, and public user profiles are readable by all authenticated users.
+ * - Book data is publicly readable, so listing books does not require authentication.
+ * - Chats and Messages are secured using a shared access pattern; only chat participants can access them.
+ * - No data validation is performed in this prototyping phase.
+ *
+ * Denormalization for Authorization:
+ * - The /chats/{chatId} document must contain a `participants` array of user IDs to authorize read/write access to the chat and its messages.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile data.
-     * @path /users/{userId}
-     * @allow (create) User with UID 'user123' can create their profile at /users/user123.
-     * @allow (get, update, delete) User with UID 'user123' can access their profile at /users/user123.
-     * @deny (create) User with UID 'user456' cannot create a profile at /users/user123.
-     * @deny (get, update, delete) User with UID 'user456' cannot access the profile at /users/user123.
-     * @principle Enforces document ownership for all operations.
+     * @description Controls access to user profile information.
+     * @path /databases/{database}/documents/users/{userId}
+     * @allow (create) User with ID 'user123' can create their own profile.
+     *   - auth.uid: 'user123'
+     *   - resource.data.id: 'user123'
+     * @allow (get) Any authenticated user can read any user profile.
+     *   - auth.uid: 'user456'
+     * @allow (update) User 'user123' can update their own profile.
+     *   - auth.uid: 'user123'
+     * @deny (update) User 'user456' cannot update user 'user123' profile.
+     *   - auth.uid: 'user456'
+     * @deny (delete) Only the user can delete their account
+     *   - auth.uid: 'user456'
+     * @principle Enforces document ownership for writes and public read access for authenticated users.
      */
     match /users/{userId} {
-      // Helper function to check if the user is signed in.
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      // Helper function to check if the authenticated user is the owner of the document.
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      // Helper function to check if the authenticated user is the owner of the document and it exists.
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      // Allow a user to create their own profile if the userId matches their auth UID.
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
-
-      // Allow a user to read their own profile.
-      allow get: if isSignedIn() && isOwner(userId);
-
-      // Allow a user to list their own "profile" - this is effectively disabled by the path structure.
-      allow list: if isOwner(userId);
-
-      // Allow a user to update their own profile if they are the owner and the document exists.
-      allow update: if isSignedIn() && isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-
-      // Allow a user to delete their own profile if they are the owner and the document exists.
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isOwner(userId);
+      allow delete: if isSignedIn() && isOwner(userId);
     }
+
+    /**
+     * @description Controls access to book information.
+     * @path /databases/{database}/documents/books/{bookId}
+     * @allow (get) Any user can read book data.
+     * @allow (list) Any user can list book data.
+     * @deny (create) No one can create book data through the client.
+     * @deny (update) No one can update book data through the client.
+     * @deny (delete) No one can delete book data through the client.
+     * @principle Allows public read access but restricts all write access.
+     */
+    match /books/{bookId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Controls access to chat sessions.
+     * @path /databases/{database}/documents/chats/{chatId}
+     * @allow (get) Only participants can read chat metadata.
+     *   - auth.uid: 'user123' (if 'user123' is in the `participants` array)
+     * @allow (list) No listing of chats is allowed.
+     *   - auth.uid: 'user123'
+     * @allow (create) Only participants can create chat documents.
+     *   - auth.uid: 'user123' (if 'user123' is in the `participants` array in the request)
+     * @allow (update) Only participants can update chat metadata.
+     *   - auth.uid: 'user123' (if 'user123' is in the `participants` array)
+     * @allow (delete) Only participants can delete a chat.
+     *   - auth.uid: 'user123' (if 'user123' is in the `participants` array)
+     * @principle Enforces shared access based on chat participation.
+     */
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isParticipant(resource.data.participants);
+      allow list: if false;
+      allow create: if isSignedIn() && isParticipant(request.resource.data.participants);
+      allow update: if isSignedIn() && isParticipant(resource.data.participants);
+      allow delete: if isSignedIn() && isParticipant(resource.data.participants);
+
+      /**
+       * @description Controls access to messages within a chat.
+       * @path /databases/{database}/documents/chats/{chatId}/messages/{messageId}
+       * @allow (get) Only participants can read messages.
+       *   - auth.uid: 'user123' (if 'user123' is in the parent chat's `participants` array)
+       * @allow (list) Only participants can list messages.
+       *   - auth.uid: 'user123' (if 'user123' is in the parent chat's `participants` array)
+       * @allow (create) Only participants can create messages.
+       *   - auth.uid: 'user123' (if 'user123' is in the parent chat's `participants` array)
+       * @allow (update) Only participants can update messages.
+       *   - auth.uid: 'user123' (if 'user123' is in the parent chat's `participants` array)
+       * @allow (delete) Only participants can delete messages.
+       *   - auth.uid: 'user123' (if 'user123' is in the parent chat's `participants` array)
+       * @principle Enforces shared access based on chat participation, inheriting permissions from the parent chat document.
+       */
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isParticipant(get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+        allow list: if isSignedIn() && isParticipant(get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+        allow create: if isSignedIn() && isParticipant(get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+        allow update: if isSignedIn() && isParticipant(get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+        allow delete: if isSignedIn() && isParticipant(get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+      }
+    }
+  }
+
+  // Helper functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return request.auth.uid == userId;
+  }
+
+  function isParticipant(participants) {
+    return participants is list && request.auth.uid in participants;
   }
 }
