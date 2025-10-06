@@ -66,36 +66,41 @@ export default function HomePage() {
   };
 
   const handleShareApp = async () => {
+    const shareData = {
+        title: 'Space Study',
+        text: 'Check out Space Study, a great place to discover new books!',
+        url: window.location.origin,
+    };
+    
+    // Fallback function for copying to clipboard
+    const copyToClipboard = async () => {
+        try {
+            await navigator.clipboard.writeText(shareData.url);
+            toast({
+                title: 'Link Copied!',
+                description: 'App link copied to your clipboard.',
+            });
+        } catch (copyError) {
+            toast({
+                variant: 'destructive',
+                title: 'Could not copy link',
+                description: 'Could not copy the link to your clipboard.',
+            });
+        }
+    };
+
     if (navigator.share) {
       try {
-        await navigator.share({
-          title: 'Space Study',
-          text: 'Check out Space Study, a great place to discover new books!',
-          url: window.location.origin,
-        });
+        await navigator.share(shareData);
       } catch (error) {
-        console.error('Error sharing app:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Could not share',
-          description: 'There was an error trying to share the app.',
-        });
+        // If sharing fails (e.g., permission denied, user cancellation), fall back to clipboard
+        if (error instanceof DOMException && error.name !== 'AbortError') {
+             await copyToClipboard();
+        }
       }
     } else {
-      // Fallback for browsers that don't support the Web Share API
-      try {
-        await navigator.clipboard.writeText(window.location.origin);
-        toast({
-          title: 'Link Copied!',
-          description: 'App link copied to your clipboard.',
-        });
-      } catch (error) {
-         toast({
-          variant: 'destructive',
-          title: 'Could not copy link',
-          description: 'Could not copy the link to your clipboard.',
-        });
-      }
+      // If Web Share API is not supported, use clipboard fallback
+      await copyToClipboard();
     }
   };
 
