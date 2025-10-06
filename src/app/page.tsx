@@ -10,27 +10,40 @@ import { SignInForm } from '@/components/auth/sign-in-form';
 import { SignUpForm } from '@/components/auth/sign-up-form';
 import StardustBackground from '@/components/stardust-background';
 import { SpaceStudyLogo } from '@/components/logo';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter
+} from "@/components/ui/dialog";
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const { toast } = useToast();
+
+  const [password, setPassword] = useState('');
+  const [isAdminDialogOpen, setIsAdminDialogOpen] = useState(false);
 
   useEffect(() => {
-    // Firebase auth persistence handles keeping the user logged in.
-    // This effect handles the initial loading screen and redirection.
     const timer = setTimeout(() => {
       setLoading(false);
-    }, 2000); // Show splash screen for 2 seconds
+    }, 2000);
 
     return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
     if (!isUserLoading && user) {
-      // If user is loaded and exists, redirect to home.
-      // The `onAuthStateChanged` listener in FirebaseProvider handles this mostly,
-      // but this is a fallback for when the component mounts with a user already in state.
       if (!user.displayName) {
         router.replace('/create-profile');
       } else {
@@ -39,12 +52,22 @@ export default function Home() {
     }
   }, [user, isUserLoading, router]);
 
+  const handleAdminLogin = () => {
+    if (password === '8858825412') {
+      toast({ title: 'Success', description: "Welcome, Admin!" });
+      setIsAdminDialogOpen(false);
+      router.push('/admin');
+    } else {
+      toast({ variant: 'destructive', title: 'Error', description: 'Incorrect password.' });
+    }
+    setPassword('');
+  };
+
+
   if (loading || isUserLoading) {
     return <SplashScreen />;
   }
   
-  // If user object exists, it means we are in the process of redirecting.
-  // Render nothing to avoid a flash of the login page.
   if (user) {
     return null;
   }
@@ -76,6 +99,38 @@ export default function Home() {
             </Tabs>
           </CardContent>
         </Card>
+        <div className="text-center mt-4">
+          <Dialog open={isAdminDialogOpen} onOpenChange={setIsAdminDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="link">Admin Panel</Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
+              <DialogHeader>
+                <DialogTitle>Admin Access</DialogTitle>
+                <DialogDescription>
+                  Enter the password to access the admin panel.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="password" className="text-right">
+                    Password
+                  </Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="col-span-3"
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button onClick={handleAdminLogin}>Login</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
     </main>
   );

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Search, User as UserIcon, LogOut } from 'lucide-react';
+import { Home, Search, User as UserIcon, LogOut, MoreVertical } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -47,11 +47,15 @@ export default function HomePage() {
       case 'search':
         return <SearchContent />;
       case 'profile':
-        return <ProfileContent user={user} />;
+        return <ProfileContent user={user} onSignOut={handleSignOut} />;
       default:
         return <HomeContent />;
     }
   };
+
+  if (isUserLoading || !user) {
+    return null; // Or a loading spinner
+  }
 
   return (
     <div className="flex h-screen w-full flex-col bg-background">
@@ -134,16 +138,36 @@ function SearchContent() {
   )
 }
 
-function ProfileContent({ user }: { user: any }) {
+function ProfileContent({ user, onSignOut }: { user: any, onSignOut: () => void }) {
   return (
     <Card>
-      <CardContent className="p-6 flex flex-col items-center text-center">
-        <Avatar className="h-24 w-24 mb-4">
-          <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
-          <AvatarFallback className="text-4xl">{user?.displayName?.charAt(0) || user?.email?.charAt(0)}</AvatarFallback>
-        </Avatar>
-        <h2 className="text-2xl font-bold">{user?.displayName}</h2>
-        <p className="text-muted-foreground">{user?.email}</p>
+      <CardContent className="p-6 flex flex-col">
+        <div className="flex justify-between items-start">
+            <div className="flex flex-col items-center text-center w-full">
+              <Avatar className="h-24 w-24 mb-4">
+                <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
+                <AvatarFallback className="text-4xl">{user?.displayName?.charAt(0) || user?.email?.charAt(0)}</AvatarFallback>
+              </Avatar>
+              <h2 className="text-2xl font-bold">{user?.displayName}</h2>
+              <p className="text-muted-foreground">{user?.email}</p>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8">
+                  <MoreVertical className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => { /* TODO: Create Post */ }}>
+                  Create Post
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onSignOut} className="text-destructive">
+                  Log Out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
       </CardContent>
     </Card>
   )
