@@ -126,7 +126,13 @@ export default function BookPage() {
                     </CardHeader>
                     <CardContent className="p-6 space-y-6">
                         <div>
-                            <h3 className="font-semibold text-lg mb-2">Summary</h3>
+                             <div className="flex justify-between items-center mb-2">
+                                <h3 className="font-semibold text-lg">Summary</h3>
+                                <Button onClick={handleOpenLink} size="sm">
+                                    <ExternalLink className="mr-2 h-4 w-4" />
+                                    Get Book
+                                </Button>
+                            </div>
                             <p className="text-muted-foreground leading-relaxed">{book.bio}</p>
                         </div>
 
@@ -218,12 +224,6 @@ export default function BookPage() {
 
 
                     </CardContent>
-                    <CardFooter className="p-6 bg-muted/30">
-                        <Button onClick={handleOpenLink} className="w-full">
-                            <ExternalLink className="mr-2 h-4 w-4" />
-                            Get Book
-                        </Button>
-                    </CardFooter>
                 </Card>
             </main>
         </div>
