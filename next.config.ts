@@ -2,11 +2,6 @@ import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
   /* config options here */
-  devServer: {
-    allowedDevOrigins: [
-      'https://6000-firebase-studio-1759750661861.cluster-cz5nqyh5nreq6ua6gaqd7okl7o.cloudworkstations.dev',
-    ],
-  },
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -14,7 +9,6 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   images: {
-    quality: 100,
     remotePatterns: [
       {
         protocol: 'https',
@@ -29,7 +23,7 @@ const nextConfig: NextConfig = {
         pathname: '/**',
       },
       {
-        protocol: 'https',
+        protocol: 'https/picsum.photos',
         hostname: 'picsum.photos',
         port: '',
         pathname: '/**',
