@@ -115,16 +115,16 @@ export default function BookPage() {
             </header>
             <main className="container mx-auto p-4 md:p-6 animate-in fade-in-0 slide-in-from-bottom-10 duration-700">
                 <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20">
-                    <CardHeader className="p-0">
+                    {book.photoLink && (
                         <div className="aspect-video relative w-full">
-                            <Image src={book.photoLink} alt={book.name} layout="fill" objectFit="cover" />
+                            <Image src={book.photoLink} alt={book.name} fill objectFit="cover" />
                         </div>
-                        <div className="p-6">
-                            <CardTitle className="text-3xl font-headline">{book.name}</CardTitle>
-                            <CardDescription className="text-lg">by {book.author}</CardDescription>
-                        </div>
+                    )}
+                    <CardHeader>
+                        <CardTitle className="text-3xl font-headline">{book.name}</CardTitle>
+                        <CardDescription className="text-lg">by {book.author}</CardDescription>
                     </CardHeader>
-                    <CardContent className="p-6 space-y-6">
+                    <CardContent className="p-6 pt-0 space-y-6">
                         <div>
                              <div className="flex justify-between items-center mb-2">
                                 <h3 className="font-semibold text-lg">Summary</h3>
