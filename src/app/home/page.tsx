@@ -16,14 +16,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
 import { SpaceStudyLogo } from '@/components/logo';
 import { collection, query } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
@@ -171,8 +163,8 @@ function HomeContent() {
 
 function BooksContent() {
   const firestore = useFirestore();
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedBook, setSelectedBook] = useState<any>(null);
 
   const booksQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -186,15 +178,9 @@ function BooksContent() {
     (book.author?.toLowerCase() || '').includes(searchTerm.toLowerCase())
   );
 
-  const handleBookClick = (book: any) => {
-    setSelectedBook(book);
+  const handleBookClick = (bookId: string) => {
+    router.push(`/book/${bookId}`);
   };
-  
-  const handleGetBook = () => {
-    if (selectedBook?.link) {
-      window.open(selectedBook.link, '_blank', 'noopener,noreferrer');
-    }
-  }
 
   return (
     <div className="space-y-4">
@@ -210,7 +196,7 @@ function BooksContent() {
       {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}
       <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {filteredBooks?.map(book => (
-          <Card key={book.id} className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20 hover:border-primary/50 transition-all cursor-pointer group grid grid-cols-3 gap-3" onClick={() => handleBookClick(book)}>
+          <Card key={book.id} className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20 hover:border-primary/50 transition-all cursor-pointer group grid grid-cols-3 gap-3" onClick={() => handleBookClick(book.id)}>
             <div className="aspect-w-3 aspect-h-4 relative col-span-1">
               <Image
                 src={book.photoLink}
@@ -241,48 +227,6 @@ function BooksContent() {
           <p className="mt-1 text-sm">No books match your search. Try another term or add a book from the admin panel.</p>
         </div>
       )}
-
-      <Dialog open={!!selectedBook} onOpenChange={(isOpen) => !isOpen && setSelectedBook(null)}>
-        <DialogContent className="sm:max-w-[425px] md:max-w-lg lg:max-w-2xl bg-card/80 backdrop-blur-lg">
-          {selectedBook && (
-            <>
-              <DialogHeader>
-                 <div className="aspect-video relative mb-4">
-                   <Image src={selectedBook.photoLink} alt={selectedBook.name} fill className="object-contain rounded-t-lg" />
-                 </div>
-                <DialogTitle className="text-2xl">{selectedBook.name}</DialogTitle>
-                <DialogDescription>
-                  by {selectedBook.author}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-4 py-4 max-h-[50vh] overflow-y-auto px-1">
-                 {typeof selectedBook.rating === 'number' && selectedBook.rating > 0 && (
-                    <div className="flex items-center gap-1">
-                        {[...Array(5)].map((_, i) => (
-                        <Star key={i} className={`h-5 w-5 ${i < selectedBook.rating ? 'text-yellow-400 fill-current' : 'text-gray-500'}`} />
-                        ))}
-                        <span className="text-sm text-muted-foreground ml-2">({selectedBook.rating.toFixed(1)} out of 5)</span>
-                    </div>
-                 )}
-                 <p className="text-sm text-foreground/80 leading-relaxed">{selectedBook.bio}</p>
-                 
-                 {selectedBook.comment && (
-                    <blockquote className="mt-2 border-l-2 pl-6 italic text-foreground/90">
-                        "{selectedBook.comment}"
-                    </blockquote>
-                 )}
-
-              </div>
-              <DialogFooter>
-                <Button type="button" onClick={handleGetBook} className="w-full">
-                  <ExternalLink className="mr-2 h-4 w-4" />
-                  Get Book
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
