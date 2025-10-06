@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useFirestore, useUser, useDoc, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { doc, collection } from 'firebase/firestore';
+import { useFirestore, useUser, useDoc, useMemoFirebase, addDocumentNonBlocking, useCollection } from '@/firebase';
+import { doc, collection, query, orderBy } from 'firebase/firestore';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,6 +12,8 @@ import { Loader2, Star, ExternalLink, ArrowLeft } from 'lucide-react';
 import StardustBackground from '@/components/stardust-background';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Separator } from '@/components/ui/separator';
 
 export default function BookPage() {
     const router = useRouter();
@@ -32,6 +34,14 @@ export default function BookPage() {
     }, [firestore, bookId]);
 
     const { data: book, isLoading: isBookLoading } = useDoc(bookDocRef);
+
+    const reviewsQuery = useMemoFirebase(() => {
+        if (!firestore || !bookId) return null;
+        return query(collection(firestore, 'books', bookId, 'reviews'), orderBy('createdAt', 'desc'));
+    }, [firestore, bookId]);
+
+    const { data: reviews, isLoading: areReviewsLoading } = useCollection(reviewsQuery);
+
 
     const handleOpenLink = () => {
         if (book?.link) {
@@ -137,7 +147,9 @@ export default function BookPage() {
                             </div>
                         )}
 
-                        <div className="border-t border-border/20 pt-6">
+                        <Separator />
+
+                        <div>
                              <h3 className="font-semibold text-lg mb-4">Leave Your Review</h3>
                              <div className="space-y-4">
                                 <div>
@@ -168,6 +180,42 @@ export default function BookPage() {
                                 </Button>
                              </div>
                         </div>
+
+                        <Separator />
+
+                        <div>
+                            <h3 className="font-semibold text-lg mb-4">Community Reviews</h3>
+                            {areReviewsLoading ? (
+                                <div className="flex items-center justify-center p-4">
+                                    <Loader2 className="h-8 w-8 animate-spin" />
+                                </div>
+                            ) : reviews && reviews.length > 0 ? (
+                                <div className="space-y-6">
+                                    {reviews.map((review) => (
+                                        <div key={review.id} className="flex gap-4">
+                                            <Avatar className="h-10 w-10">
+                                                <AvatarImage src={review.author?.photoURL || ''} alt={review.author?.displayName || ''} />
+                                                <AvatarFallback>{(review.author?.displayName || 'U').charAt(0).toUpperCase()}</AvatarFallback>
+                                            </Avatar>
+                                            <div className="flex-1">
+                                                <div className="flex items-center justify-between">
+                                                    <p className="font-semibold">{review.author?.displayName}</p>
+                                                    <div className="flex items-center gap-1">
+                                                        {[...Array(5)].map((_, i) => (
+                                                            <Star key={i} className={`h-4 w-4 ${i < review.rating ? 'text-yellow-400 fill-current' : 'text-gray-500'}`} />
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                                <p className="text-muted-foreground mt-1">{review.comment}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="text-muted-foreground text-center py-4">No reviews yet. Be the first to leave one!</p>
+                            )}
+                        </div>
+
 
                     </CardContent>
                     <CardFooter className="p-6 bg-muted/30">
