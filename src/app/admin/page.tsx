@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useFirestore } from '@/firebase';
+import { useState, useEffect } from 'react';
+import { useFirestore, useAuth, useUser } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
@@ -11,9 +11,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
 
 export default function AdminPage() {
   const firestore = useFirestore();
+  const auth = useAuth();
+  const { user, isUserLoading } = useUser();
   const { toast } = useToast();
 
   const [bookName, setBookName] = useState('');
@@ -22,6 +25,13 @@ export default function AdminPage() {
   const [bookLink, setBookLink] = useState('');
   const [bookPhotoLink, setBookPhotoLink] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  useEffect(() => {
+    // When the page loads, if there is no user, sign in anonymously.
+    if (!isUserLoading && !user) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [auth, user, isUserLoading]);
   
   const booksCollection = collection(firestore, 'books');
 
@@ -32,6 +42,16 @@ export default function AdminPage() {
         variant: 'destructive',
         title: 'Error',
         description: 'Please fill out all fields.',
+      });
+      return;
+    }
+    
+    // Ensure we have a user before submitting.
+    if (!user) {
+        toast({
+        variant: 'destructive',
+        title: 'Authentication Error',
+        description: 'Not authenticated. Please wait a moment and try again.',
       });
       return;
     }
@@ -69,6 +89,14 @@ export default function AdminPage() {
       setIsSubmitting(false);
     }
   };
+  
+  if (isUserLoading) {
+    return (
+       <div className="flex min-h-screen items-center justify-center p-4">
+        <Loader2 className="h-12 w-12 animate-spin" />
+      </div>
+    )
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
@@ -131,7 +159,7 @@ export default function AdminPage() {
                 required
               />
             </div>
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
+            <Button type="submit" className="w-full" disabled={isSubmitting || !user}>
               {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Add Book
             </Button>
