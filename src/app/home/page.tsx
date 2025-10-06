@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Book, User as UserIcon, Loader2, Star, MoreVertical } from 'lucide-react';
+import { Home, Book, User as UserIcon, Loader2, Star, MoreVertical, ExternalLink } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -16,6 +16,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import { SpaceStudyLogo } from '@/components/logo';
 import { collection, query } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
@@ -163,9 +171,9 @@ function HomeContent() {
 
 function BooksContent() {
   const firestore = useFirestore();
-  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
-  
+  const [selectedBook, setSelectedBook] = useState<any>(null);
+
   const booksQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'books'));
@@ -173,20 +181,24 @@ function BooksContent() {
 
   const { data: books, isLoading } = useCollection(booksQuery);
 
-  const filteredBooks = books?.filter(book => 
+  const filteredBooks = books?.filter(book =>
     (book.name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
     (book.author?.toLowerCase() || '').includes(searchTerm.toLowerCase())
   );
-  
-  const handleBookClick = (bookId: string) => {
-    // This will be built out in a future step.
-    // router.push(`/books/${bookId}`);
-    console.log(`Navigating to book ${bookId}`);
+
+  const handleBookClick = (book: any) => {
+    setSelectedBook(book);
   };
+  
+  const handleGetBook = () => {
+    if (selectedBook?.link) {
+      window.open(selectedBook.link, '_blank', 'noopener,noreferrer');
+    }
+  }
 
   return (
     <div className="space-y-4">
-       <div className="relative">
+      <div className="relative">
         <Input
           type="search"
           placeholder="Search for books or authors..."
@@ -195,46 +207,88 @@ function BooksContent() {
           onChange={(e) => setSearchTerm(e.target.value)}
         />
       </div>
-      {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>}
+      {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}
       <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {filteredBooks?.map(book => (
-          <Card key={book.id} className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20 hover:border-primary/50 transition-all cursor-pointer group grid grid-cols-3 gap-3" onClick={() => handleBookClick(book.id)}>
-              <div className="aspect-w-3 aspect-h-4 relative col-span-1">
-                 <Image 
-                  src={book.photoLink} 
-                  alt={book.name} 
-                  fill
-                  className="object-cover rounded-l-lg"
-                />
-              </div>
-              <CardContent className="p-3 col-span-2">
-                <h3 className="font-bold text-sm truncate group-hover:text-primary">{book.name}</h3>
-                <p className="text-xs text-muted-foreground">by {book.author}</p>
-                 {typeof book.rating === 'number' && book.rating > 0 && (
-                    <div className="flex items-center gap-1 mt-2">
-                        {[...Array(5)].map((_, i) => (
-                        <Star key={i} className={`h-4 w-4 ${i < book.rating ? 'text-yellow-400 fill-current' : 'text-gray-500'}`} />
-                        ))}
-                        <span className="text-xs text-muted-foreground ml-1">({book.rating.toFixed(1)})</span>
-                    </div>
-                 )}
-              </CardContent>
+          <Card key={book.id} className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20 hover:border-primary/50 transition-all cursor-pointer group grid grid-cols-3 gap-3" onClick={() => handleBookClick(book)}>
+            <div className="aspect-w-3 aspect-h-4 relative col-span-1">
+              <Image
+                src={book.photoLink}
+                alt={book.name}
+                fill
+                className="object-cover rounded-l-lg"
+              />
+            </div>
+            <CardContent className="p-3 col-span-2">
+              <h3 className="font-bold text-sm truncate group-hover:text-primary">{book.name}</h3>
+              <p className="text-xs text-muted-foreground">by {book.author}</p>
+              {typeof book.rating === 'number' && book.rating > 0 && (
+                <div className="flex items-center gap-1 mt-2">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} className={`h-4 w-4 ${i < book.rating ? 'text-yellow-400 fill-current' : 'text-gray-500'}`} />
+                  ))}
+                  <span className="text-xs text-muted-foreground ml-1">({book.rating.toFixed(1)})</span>
+                </div>
+              )}
+            </CardContent>
           </Card>
         ))}
       </div>
-       {filteredBooks && filteredBooks.length === 0 && !isLoading && (
+      {filteredBooks && filteredBooks.length === 0 && !isLoading && (
         <div className="text-center text-muted-foreground mt-8 py-10 border-2 border-dashed rounded-lg">
           <Book className="mx-auto h-12 w-12 text-muted-foreground" />
           <h3 className="mt-4 text-lg font-semibold">No Books Found</h3>
           <p className="mt-1 text-sm">No books match your search. Try another term or add a book from the admin panel.</p>
         </div>
       )}
+
+      <Dialog open={!!selectedBook} onOpenChange={(isOpen) => !isOpen && setSelectedBook(null)}>
+        <DialogContent className="sm:max-w-[425px] md:max-w-lg lg:max-w-2xl bg-card/80 backdrop-blur-lg">
+          {selectedBook && (
+            <>
+              <DialogHeader>
+                 <div className="aspect-video relative mb-4">
+                   <Image src={selectedBook.photoLink} alt={selectedBook.name} fill className="object-contain rounded-t-lg" />
+                 </div>
+                <DialogTitle className="text-2xl">{selectedBook.name}</DialogTitle>
+                <DialogDescription>
+                  by {selectedBook.author}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4 max-h-[50vh] overflow-y-auto px-1">
+                 {typeof selectedBook.rating === 'number' && selectedBook.rating > 0 && (
+                    <div className="flex items-center gap-1">
+                        {[...Array(5)].map((_, i) => (
+                        <Star key={i} className={`h-5 w-5 ${i < selectedBook.rating ? 'text-yellow-400 fill-current' : 'text-gray-500'}`} />
+                        ))}
+                        <span className="text-sm text-muted-foreground ml-2">({selectedBook.rating.toFixed(1)} out of 5)</span>
+                    </div>
+                 )}
+                 <p className="text-sm text-foreground/80 leading-relaxed">{selectedBook.bio}</p>
+                 
+                 {selectedBook.comment && (
+                    <blockquote className="mt-2 border-l-2 pl-6 italic text-foreground/90">
+                        "{selectedBook.comment}"
+                    </blockquote>
+                 )}
+
+              </div>
+              <DialogFooter>
+                <Button type="button" onClick={handleGetBook} className="w-full">
+                  <ExternalLink className="mr-2 h-4 w-4" />
+                  Get Book
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
 
 function ProfileContent({ user }: { user: any }) {
-  
+
   const userInitial = user?.displayName?.charAt(0) || user?.email?.charAt(0) || '';
   const avatarColor = userInitial ? getRandomHslColor(userInitial) : 'hsl(var(--muted))';
 
@@ -245,7 +299,7 @@ function ProfileContent({ user }: { user: any }) {
           <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
           <AvatarFallback className="text-3xl" style={{ backgroundColor: avatarColor }}>
             {userInitial.toUpperCase()}
-            </AvatarFallback>
+          </AvatarFallback>
         </Avatar>
         <h2 className="text-2xl font-bold">{user?.displayName}</h2>
         <p className="text-muted-foreground">{user?.email}</p>
