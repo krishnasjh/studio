@@ -15,6 +15,18 @@
           "description": "User's email address.",
           "format": "email"
         },
+        "displayName": {
+          "type": "string",
+          "description": "The user's chosen display name."
+        },
+        "displayName_lowercase": {
+          "type": "string",
+          "description": "Lowercase version of the display name for case-insensitive queries."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL of the user's profile picture."
+        },
         "phoneNumber": {
           "type": "string",
           "description": "User's phone number."
@@ -25,41 +37,136 @@
         },
         "googleId": {
           "type": "string",
-          "description": "User's Google ID (if they signed up with Google).",
-          "format": "string"
+          "description": "User's Google ID (if they signed up with Google)."
         }
       },
       "required": [
         "id",
-        "email"
+        "email",
+        "displayName"
+      ]
+    },
+    "Book": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Book",
+      "type": "object",
+      "description": "Represents a book in the Space Study library.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "bio": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string",
+          "format": "uri"
+        },
+        "photoLink": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "name",
+        "author",
+        "link",
+        "photoLink"
+      ]
+    },
+    "Chat": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Chat",
+      "type": "object",
+      "description": "Represents a chat conversation between two or more users.",
+      "properties": {
+        "participants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "An array of user UIDs participating in the chat."
+        },
+        "lastMessage": {
+          "type": "string",
+          "description": "The content of the last message sent in the chat."
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of the last message."
+        }
+      },
+      "required": [
+        "participants"
+      ]
+    },
+    "Message": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Message",
+      "type": "object",
+      "description": "Represents a single message within a chat.",
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "senderId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "content",
+        "senderId",
+        "createdAt"
       ]
     }
   },
   "auth": {
     "providers": [
       "password",
-      "anonymous"
+      "anonymous",
+      "google.com"
     ]
   },
   "firestore": {
-    "structure": [
+    "collections": [
       {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Stores user profile information. Path-based ownership ensures only the authenticated user (with matching userId) can access their data. This prevents unauthorized listing of all users and addresses the original 'list' permission error.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier for the user, corresponding to their Firebase Auth UID."
-            }
-          ]
-        }
+        "path": "/users",
+        "schema": {
+          "$ref": "#/entities/User"
+        },
+        "description": "Stores public user profile information. Searchable by all authenticated users."
+      },
+      {
+        "path": "/books",
+        "schema": {
+          "$ref": "#/entities/Book"
+        },
+        "description": "Stores information about books available in the app."
+      },
+      {
+        "path": "/chats",
+        "schema": {
+          "$ref": "#/entities/Chat"
+        },
+        "description": "Top-level collection for chat sessions.",
+        "collections": [
+          {
+            "path": "/messages",
+            "schema": {
+              "$ref": "#/entities/Message"
+            },
+            "description": "Sub-collection storing all messages for a specific chat."
+          }
+        ]
       }
-    ],
-    "reasoning": "The error indicates a permission issue when attempting to `list` documents in the `/users` collection. The current structure exposes the entire `users` collection which violates the principle of Authorization Independence, requiring rules to act as filters. To fix this, we should store the `users` data in a private path. This design stores user data under `/users/{userId}`, making it impossible to list all users, thus preventing unauthorized access to user profiles and adhering to the principle of Authorization Independence and QAPs (Rules are not Filters)."
+    ]
   }
 }
