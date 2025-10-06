@@ -7,31 +7,33 @@
       "type": "object",
       "description": "Represents a user within the Cosmic Sign-In application.",
       "properties": {
-        "id": {
+        "uid": {
           "type": "string",
-          "description": "Unique identifier for the User entity."
+          "description": "Unique identifier for the User entity from Firebase Auth."
         },
         "email": {
           "type": "string",
           "description": "User's email address.",
           "format": "email"
         },
-        "phoneNumber": {
+        "displayName": {
           "type": "string",
-          "description": "User's phone number."
+          "description": "The user's chosen display name."
         },
-        "location": {
-          "type": "string",
-          "description": "User's location."
+        "displayName_lowercase": {
+            "type": "string",
+            "description": "Lowercase version of the display name for case-insensitive queries."
         },
-        "googleId": {
+        "photoURL": {
           "type": "string",
-          "description": "User's Google ID. Used for Google Login."
+          "description": "URL of the user's profile picture."
         }
       },
       "required": [
-        "id",
-        "email"
+        "uid",
+        "email",
+        "displayName",
+        "displayName_lowercase"
       ]
     },
     "Book": {
@@ -126,56 +128,28 @@
     ]
   },
   "firestore": {
-    "structure": [
+    "collections": [
       {
         "path": "/users/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Stores user data. Path-based ownership enables simple `request.auth.uid == userId` security rules.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            }
-          ]
-        }
+        "schema": {
+          "$ref": "#/entities/User"
+        },
+        "description": "Stores public user profile data. The document ID is the same as the Firebase Auth UID."
       },
       {
         "path": "/books/{bookId}",
-        "definition": {
-          "entityName": "Book",
-          "schema": {
-            "$ref": "#/backend/entities/Book"
-          },
-          "description": "Stores book information for the library.",
-          "params": [
-            {
-              "name": "bookId",
-              "description": "The unique identifier of the book."
-            }
-          ]
-        }
+        "schema": {
+          "$ref": "#/entities/Book"
+        },
+        "description": "Stores book information for the library."
       },
       {
         "path": "/posts/{postId}",
-        "definition": {
-          "entityName": "Post",
-          "schema": {
-            "$ref": "#/backend/entities/Post"
-          },
-          "description": "Stores user posts.",
-          "params": [
-            {
-              "name": "postId",
-              "description": "The unique identifier of the post."
-            }
-          ]
-        }
+        "schema": {
+          "$ref": "#/entities/Post"
+        },
+        "description": "Stores user posts, accessible by all authenticated users."
       }
-    ],
-    "reasoning": "The data structure prioritizes path-based ownership for user data to simplify security rules and enhance debuggability. By storing user data directly under the `/users/{userId}` path, access control can be efficiently managed using `request.auth.uid == userId` in Firestore security rules. This approach eliminates the need for complex queries or document reads to determine ownership, thus ensuring authorization independence.  This structure avoids hierarchical authorization dependencies (`get()`), enabling secure and atomic operations. Segregation of data with differing access needs isn't applicable in this scenario as only User data is managed, adhering to structural segregation principles. The books and posts collections are public and can be read by any user."
+    ]
   }
 }

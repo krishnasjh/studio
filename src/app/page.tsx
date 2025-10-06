@@ -1,29 +1,20 @@
-"use client";
+'use client';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
 import { SplashScreen } from '@/components/splash-screen';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SignInForm } from '@/components/auth/sign-in-form';
 import { SignUpForm } from '@/components/auth/sign-up-form';
 import StardustBackground from '@/components/stardust-background';
 import { SpaceStudyLogo } from '@/components/logo';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
@@ -37,24 +28,29 @@ export default function Home() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setLoading(false);
-    }, 2000);
+    }, 1000); // Reduced splash screen time
 
     return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
     if (!isUserLoading && user) {
+      // If user exists, check if they have a displayName
       if (!user.displayName) {
+        // If not, redirect to create profile
         router.replace('/create-profile');
       } else {
+        // If they do, redirect to home
         router.replace('/home');
       }
     }
   }, [user, isUserLoading, router]);
 
+
   const handleAdminLogin = () => {
+    // Simple password check
     if (password === '8858825412') {
-      toast({ title: 'Success', description: "Welcome, Admin!" });
+      toast({ title: 'Success', description: 'Welcome, Admin!' });
       setIsAdminDialogOpen(false);
       router.push('/admin');
     } else {
@@ -63,21 +59,27 @@ export default function Home() {
     setPassword('');
   };
 
-
+  // While checking auth state or showing splash, show the splash screen
   if (loading || isUserLoading) {
     return <SplashScreen />;
   }
-  
+
+  // If user is logged in, they will be redirected by the useEffect, so we can return null here to avoid flicker.
   if (user) {
-    return null;
+    return (
+       <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
+        <Loader2 className="h-12 w-12 animate-spin" />
+      </div>
+    );
   }
+
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-4 overflow-hidden">
       <StardustBackground />
       <div className="w-full max-w-md animate-in fade-in-0 slide-in-from-top-10 duration-1000">
         <div className="flex justify-center mb-8">
-            <SpaceStudyLogo />
+          <SpaceStudyLogo />
         </div>
         <Card className="shadow-2xl shadow-primary/10 bg-card/80 backdrop-blur-sm border-0">
           <CardHeader className="text-center">
@@ -107,11 +109,15 @@ export default function Home() {
             <DialogContent className="sm:max-w-[425px]">
               <DialogHeader>
                 <DialogTitle>Admin Access</DialogTitle>
-                <DialogDescription>
-                  Enter the password to access the admin panel.
-                </DialogDescription>
+                <DialogDescription>Enter the password to access the admin panel.</DialogDescription>
               </DialogHeader>
-              <div className="grid gap-4 py-4">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleAdminLogin();
+                }}
+                className="grid gap-4 py-4"
+              >
                 <div className="grid grid-cols-4 items-center gap-4">
                   <Label htmlFor="password" className="text-right">
                     Password
@@ -124,10 +130,10 @@ export default function Home() {
                     className="col-span-3"
                   />
                 </div>
-              </div>
-              <DialogFooter>
-                <Button onClick={handleAdminLogin}>Login</Button>
-              </DialogFooter>
+                 <DialogFooter>
+                    <Button type="submit">Login</Button>
+                </DialogFooter>
+              </form>
             </DialogContent>
           </Dialog>
         </div>

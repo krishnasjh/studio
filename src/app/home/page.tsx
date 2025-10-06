@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle, Users } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -49,6 +49,8 @@ export default function HomePage() {
   useEffect(() => {
     if (!isUserLoading && !user) {
       router.replace('/');
+    } else if (!isUserLoading && user && !user.displayName) {
+      router.replace('/create-profile');
     }
   }, [user, isUserLoading, router]);
 
@@ -79,7 +81,11 @@ export default function HomePage() {
   };
 
   if (isUserLoading || !user) {
-    return null; // Or a loading spinner
+    return (
+       <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
+        <Loader2 className="h-12 w-12 animate-spin" />
+      </div>
+    );
   }
 
   const userInitial = user?.displayName?.charAt(0) || user?.email?.charAt(0) || '';
@@ -91,24 +97,33 @@ export default function HomePage() {
       <StardustBackground />
       <header className="flex items-center justify-between p-4 border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 z-10">
         <SpaceStudyLogo />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-               <Avatar className="h-9 w-9">
-                <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
-                <AvatarFallback style={{ backgroundColor: avatarColor }}>
-                  {userInitial.toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-56" align="end" forceMount>
-            <DropdownMenuItem onClick={handleSignOut}>
-              <LogOut className="mr-2 h-4 w-4" />
-              <span>Log out</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center gap-4">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8">
+                <MoreVertical className="h-5 w-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => { /* TODO: Change Profile */ }}>
+                Change Profile
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { /* TODO: Create Post */ }}>
+                Create Post
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
+                Log Out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Avatar className="h-9 w-9">
+            <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
+            <AvatarFallback style={{ backgroundColor: avatarColor }} className="text-sm">
+              {userInitial.toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+        </div>
       </header>
 
       <main className="flex-1 overflow-y-auto p-4 md:p-6">
@@ -149,9 +164,11 @@ export default function HomePage() {
 function HomeContent() {
   return (
     <Card>
-      <CardContent className="p-6">
-        <h2 className="text-2xl font-bold">Welcome Home, Explorer!</h2>
-        <p className="text-muted-foreground mt-2">This is your mission control. Check out the latest updates from across the galaxy.</p>
+      <CardHeader>
+        <CardTitle>Welcome Home, Explorer!</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-muted-foreground">This is your mission control. Check out the latest updates from across the galaxy.</p>
       </CardContent>
     </Card>
   )
@@ -175,20 +192,20 @@ function BooksContent() {
 
   return (
     <div className="space-y-4">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+       <div className="relative">
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
         <Input
           type="search"
           placeholder="Search for books or authors..."
-          className="pl-10 w-full bg-muted border-0 focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-offset-0"
+          className="pl-12 w-full bg-background/50 border-2 border-primary/20 focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-offset-background focus-visible:ring-offset-2 h-12 rounded-full"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
       </div>
-      {isLoading && <div className="text-center"><p>Loading books...</p></div>}
+      {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {filteredBooks?.map(book => (
-          <Card key={book.id} className="overflow-hidden">
+          <Card key={book.id} className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20 hover:border-primary/50 transition-all">
              <a href={book.link} target="_blank" rel="noopener noreferrer">
               <div className="aspect-[4/3] relative">
                 <Image 
@@ -208,8 +225,10 @@ function BooksContent() {
         ))}
       </div>
        {filteredBooks && filteredBooks.length === 0 && !isLoading && (
-        <div className="text-center text-muted-foreground mt-8">
-          <p>No books found. Try a different search term.</p>
+        <div className="text-center text-muted-foreground mt-8 py-10 border-2 border-dashed rounded-lg">
+          <Book className="mx-auto h-12 w-12 text-muted-foreground" />
+          <h3 className="mt-4 text-lg font-semibold">No Books Found</h3>
+          <p className="mt-1 text-sm">No books match your search. Try another term or add a book from the admin panel.</p>
         </div>
       )}
     </div>
@@ -219,29 +238,68 @@ function BooksContent() {
 function ChatContent() {
   return (
     <Card>
-      <CardContent className="p-6">
-        <h2 className="text-2xl font-bold">Your Cosmic Conversations</h2>
-        <p className="text-muted-foreground mt-2">Connect with fellow explorers across the galaxy.</p>
+      <CardHeader>
+        <CardTitle>Your Cosmic Conversations</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-muted-foreground">Connect with fellow explorers across the galaxy.</p>
       </CardContent>
     </Card>
   )
 }
 
 function SearchContent() {
+  const firestore = useFirestore();
+  const [searchTerm, setSearchTerm] = useState('');
+  
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'users'));
+  }, [firestore]);
+
+  const { data: users, isLoading } = useCollection(usersQuery);
+
+  const filteredUsers = users?.filter(user => 
+    user.displayName.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+  
   return (
-    <Card>
-      <CardContent className="p-6">
-        <h2 className="text-2xl font-bold">Search the Cosmos</h2>
-        <div className="relative mt-4">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search for users, posts, and more..."
-            className="pl-10 w-full bg-muted border-0 focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-offset-0"
-          />
+    <div className="space-y-4">
+       <div className="relative">
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+        <Input
+          type="search"
+          placeholder="Search for users..."
+          className="pl-12 w-full bg-background/50 border-2 border-primary/20 focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-offset-background focus-visible:ring-offset-2 h-12 rounded-full"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+        />
+      </div>
+      {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>}
+      <div className="space-y-2">
+        {filteredUsers?.map(user => (
+          <Card key={user.id} className="p-4 flex items-center gap-4 bg-card/80 backdrop-blur-sm border-border/20">
+             <Avatar>
+                <AvatarImage src={user.photoURL || ''} alt={user.displayName || ''} />
+                <AvatarFallback style={{ backgroundColor: getRandomHslColor(user.displayName) }}>
+                  {user.displayName.charAt(0).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div>
+                <p className="font-semibold">{user.displayName}</p>
+                <p className="text-xs text-muted-foreground">{user.email}</p>
+              </div>
+          </Card>
+        ))}
+      </div>
+       {filteredUsers && filteredUsers.length === 0 && !isLoading && (
+        <div className="text-center text-muted-foreground mt-8 py-10 border-2 border-dashed rounded-lg">
+          <Users className="mx-auto h-12 w-12 text-muted-foreground" />
+          <h3 className="mt-4 text-lg font-semibold">No Users Found</h3>
+          <p className="mt-1 text-sm">No users match your search term.</p>
         </div>
-      </CardContent>
-    </Card>
+      )}
+    </div>
   )
 }
 
@@ -251,31 +309,8 @@ function ProfileContent({ user, onSignOut }: { user: any, onSignOut: () => void 
   const avatarColor = userInitial ? getRandomHslColor(userInitial) : 'hsl(var(--muted))';
 
   return (
-    <Card>
+    <Card className="bg-card/80 backdrop-blur-sm border-border/20">
       <CardContent className="p-6 flex flex-col items-center">
-        <div className="w-full flex justify-center relative">
-          <div className="absolute top-0 right-0">
-             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8">
-                  <MoreVertical className="h-5 w-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => { /* TODO: Change Profile */ }}>
-                  Change Profile
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => { /* TODO: Create Post */ }}>
-                  Create Post
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onSignOut} className="text-destructive">
-                  Log Out
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
         <Avatar className="h-24 w-24 mb-4 mt-8">
           <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
           <AvatarFallback className="text-3xl" style={{ backgroundColor: avatarColor }}>

@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { updateProfile } from 'firebase/auth';
+import { doc, getDoc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,11 +15,13 @@ import StardustBackground from '@/components/stardust-background';
 
 export default function CreateProfilePage() {
   const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
   
   const [username, setUsername] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -26,22 +29,53 @@ export default function CreateProfilePage() {
     }
   }, [user, isUserLoading, router]);
 
+  const checkUsernameUniqueness = async (name: string) => {
+    const usersRef = collection(firestore, 'users');
+    const q = query(usersRef, where("displayName_lowercase", "==", name.toLowerCase()));
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.empty;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
+
     if (!user) {
       toast({ variant: 'destructive', title: 'Error', description: 'You are not logged in.' });
       return;
     }
     if (!username.trim()) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Please enter a username.' });
+      setError('Please enter a username.');
+      return;
+    }
+     if (username.length < 3) {
+      setError('Username must be at least 3 characters long.');
       return;
     }
 
     setIsSubmitting(true);
     try {
+      const isUnique = await checkUsernameUniqueness(username);
+      if (!isUnique) {
+        setError('This username is already taken. Please choose another.');
+        setIsSubmitting(false);
+        return;
+      }
+
       await updateProfile(user, {
         displayName: username,
       });
+
+      // Save user profile to Firestore
+      const userDocRef = doc(firestore, 'users', user.uid);
+      await setDoc(userDocRef, {
+        uid: user.uid,
+        displayName: username,
+        displayName_lowercase: username.toLowerCase(),
+        email: user.email,
+        photoURL: user.photoURL,
+      });
+
 
       toast({ title: 'Success', description: 'Profile created successfully!' });
       router.push('/home');
@@ -72,10 +106,10 @@ export default function CreateProfilePage() {
         <Card className="shadow-2xl shadow-primary/10 bg-card/80 backdrop-blur-sm border-0">
           <CardHeader>
             <CardTitle className="text-2xl text-center">Create Your Cosmic ID</CardTitle>
-            <CardDescription className="text-center">Choose a username to represent you in the galaxy.</CardDescription>
+            <CardDescription className="text-center">Choose a unique username to represent you in the galaxy.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="username">Username</Label>
                 <Input
@@ -85,6 +119,7 @@ export default function CreateProfilePage() {
                   placeholder="e.g., StarLord"
                   required
                 />
+                {error && <p className="text-sm font-medium text-destructive">{error}</p>}
               </div>
               <Button type="submit" className="w-full" disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
