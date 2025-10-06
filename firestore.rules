@@ -1,111 +1,103 @@
 /**
- * @file Firebase Security Rules for Cosmic Sign-In.
+ * @fileoverview Firestore Security Rules for Cosmic Sign-In.
  *
  * Core Philosophy:
- * This ruleset prioritizes user data ownership and secure collaboration. Users can only manage their own profiles. Chats are secured to only allow participants to read and write messages. Public book data is readable by all, but writeable by no one.
+ * This ruleset prioritizes user data protection through a strict user-ownership model for user profiles
+ * and shared access for chats. Public data (books) is readable by anyone.
  *
  * Data Structure:
- * - /users/{userId}: Stores public user profiles.
- * - /books/{bookId}: Stores book information.
- * - /chats/{chatId}: Stores chat metadata (participants).
- * - /chats/{chatId}/messages/{messageId}: Stores messages within a chat.
+ * - /users/{userId}: Stores public user profiles, accessible by all authenticated users but writable only by the owner.
+ * - /books/{bookId}: Stores book information, publicly readable.
+ * - /chats/{chatId}: Top-level collection for chat sessions.
+ * - /chats/{chatId}/messages/{messageId}: Sub-collection storing messages for each chat.
  *
  * Key Security Decisions:
- * - Users can create their own profile document with a matching user ID, but cannot update or delete it. This is to allow for profile creation on signup.
- * - Listing all users is allowed, enabling a "search" feature.
- * - Book data is publicly readable. Books can only be added or modified by admins in the future.
- * - Chats and messages are secured to only allow participants to read and write.
+ * - Users can only read and write their own profile data.
+ * - Book data is publicly readable but creation, updates, and deletion are not permitted in this prototype.
+ * - Chats are secured using a shared access pattern, where only participants can read and write.
+ * - Listing of user profiles is allowed.
  *
  * Denormalization for Authorization:
- * The `Chat` entity contains a `participants` array, which is used to authorize read/write access to the chat and its messages. This avoids needing a separate membership collection.
+ * - Chat documents include a `participants` array, containing the UIDs of all participants.
+ *   This denormalization enables efficient security rules for chat access without requiring additional reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profiles.
+     * @description Rules for the /users collection.
      * @path /users/{userId}
-     * @allow (create) - User with UID 'user_abc' can create their profile at /users/user_abc.
-     * @deny (create) - User with UID 'user_xyz' cannot create a profile at /users/user_abc.
-     * @allow (get, list) - Any signed-in user can read any profile.
-     * @deny (update, delete) - No user can update or delete any profile.
-     * @principle Allows user creation with matching UID, public read access, and no updates or deletes.
+     * @allow (create) User with matching UID can create their profile.
+     * @allow (get, list) Any signed-in user can read user profiles.
+     * @deny (update, delete) Users cannot update or delete other user profiles.
+     * @principle Enforces document ownership for writes, public read for all signed-in users.
      */
     match /users/{userId} {
       function isSignedIn() {
         return request.auth != null;
       }
+
       function isOwner(userId) {
         return request.auth.uid == userId;
       }
 
       allow get, list: if isSignedIn();
-      allow create: if isOwner(userId);
-      allow update: if false;
+      allow create: if isOwner(userId) && request.resource.data.email is string;
+      allow update: if isOwner(userId);
       allow delete: if false;
     }
 
     /**
-     * @description Controls access to books.
+     * @description Rules for the /books collection.
      * @path /books/{bookId}
-     * @allow (get, list) - Any user can read books.
-     * @deny (create, update, delete) - No user can create, update, or delete books.
-     * @principle Public read access, no write access.
+     * @allow (get, list) Any user can read book data.
+     * @deny (create, update, delete) No user can create, update, or delete book data in this prototype.
+     * @principle Allows public read access for book data.
      */
     match /books/{bookId} {
       allow get, list: if true;
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+      allow create, update, delete: if false;
     }
 
     /**
-     * @description Controls access to chats.
+     * @description Rules for the /chats collection.
      * @path /chats/{chatId}
-     * @allow (get, list) - Any participant can read chat metadata.
-     * @allow (create) - Any user can create a new chat.
-     * @deny (update, delete) - Only participants can update and delete chats.
-     * @principle Restricts access to chats based on participation.
+     * @allow (get, list) Only participants can read chat details.
+     * @allow (create) Any signed-in user can create a chat.
+     * @allow (update, delete) Only participants can update/delete chats.
+     * @principle Enforces shared access based on the 'participants' array.
      */
     match /chats/{chatId} {
       function isSignedIn() {
         return request.auth != null;
       }
+
       function isParticipant() {
-        return isSignedIn() && request.auth.uid in resource.data.participants;
-      }
-      function canCreateChat() {
-          return isSignedIn();
+        return request.auth.uid in resource.data.participants;
       }
 
-      allow get, list: if isParticipant();
-      allow create: if canCreateChat();
-      allow update: if isParticipant();
-      allow delete: if isParticipant();
+      allow get, list: if isSignedIn() && isParticipant();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && isParticipant();
+      allow delete: if isSignedIn() && isParticipant();
 
       /**
-       * @description Controls access to messages within a chat.
+       * @description Rules for the /chats/{chatId}/messages collection.
        * @path /chats/{chatId}/messages/{messageId}
-       * @allow (get, list) - Any participant can read messages.
-       * @allow (create) - Any participant can create messages.
-       * @deny (update, delete) - Only the sender can update or delete their messages.
-       * @principle Restricts access to messages based on chat participation.
+       * @allow (get, list) Only participants can read messages.
+       * @allow (create) Only participants can create messages.
+       * @deny (update, delete) No one can update or delete messages in this prototype.
+       * @principle Enforces shared access to messages based on chat participants.
        */
       match /messages/{messageId} {
-        function isSignedIn() {
-          return request.auth != null;
+        function isParticipant() {
+          return request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
         }
-        function isParticipant(chatId) {
-          return isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
-        }
-        function isSender(messageId) {
-            return isSignedIn() && request.auth.uid == resource.data.senderId;
-        }
-        allow get, list: if isParticipant($(chatId));
-        allow create: if isParticipant($(chatId));
-        allow update: if isSender(messageId);
-        allow delete: if isSender(messageId);
+
+        allow get, list: if isSignedIn() && isParticipant();
+        allow create: if isSignedIn() && isParticipant();
+        allow update, delete: if false;
       }
     }
   }
