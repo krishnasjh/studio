@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle, Users } from 'lucide-react';
+import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle, Users, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
