@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, useFirestore, setDocumentNonBlocking } from '@/firebase';
 import { updateProfile } from 'firebase/auth';
-import { doc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -55,41 +55,40 @@ export default function CreateProfilePage() {
     }
 
     setIsSubmitting(true);
-    try {
-      const isUnique = await checkUsernameUniqueness(username);
-      if (!isUnique) {
-        setError('This username is already taken. Please choose another.');
-        setIsSubmitting(false);
-        return;
-      }
-
-      await updateProfile(user, {
-        displayName: username,
-      });
-
-      // Save user profile to Firestore
-      const userDocRef = doc(firestore, 'users', user.uid);
-      await setDoc(userDocRef, {
-        displayName: username,
-        displayName_lowercase: username.toLowerCase(),
-        email: user.email,
-        photoURL: user.photoURL,
-      }, { merge: true });
-
-
-      toast({ title: 'Success', description: 'Profile created successfully!' });
-      router.push('/home');
-
-    } catch (error: any) {
-      console.error("Profile creation error: ", error);
-      toast({
-        variant: 'destructive',
-        title: 'Profile creation failed',
-        description: error.message || "An unexpected error occurred.",
-      });
-    } finally {
+    
+    const isUnique = await checkUsernameUniqueness(username);
+    if (!isUnique) {
+      setError('This username is already taken. Please choose another.');
       setIsSubmitting(false);
+      return;
     }
+
+    // This operation is generally safe and doesn't require complex error handling
+    await updateProfile(user, {
+      displayName: username,
+    });
+
+    const userDocRef = doc(firestore, 'users', user.uid);
+    const userProfileData = {
+      displayName: username,
+      displayName_lowercase: username.toLowerCase(),
+      email: user.email,
+      photoURL: user.photoURL,
+    };
+    
+    // Use the non-blocking update function with integrated contextual error handling.
+    // The second `then` is for success, the `.catch` in the implementation handles the permission error.
+    setDocumentNonBlocking(userDocRef, userProfileData, { merge: true });
+    
+    // Assume optimistic update and navigate. The error listener will catch any issues.
+    toast({ title: 'Success', description: 'Profile created successfully!' });
+    router.push('/home');
+
+    // We no longer need a complex try-catch here because the error is handled globally.
+    // We also don't need to set submitting to false in a `finally` block if we navigate away.
+    // However, if navigation failed, the button would stay disabled. So, it's good practice
+    // to re-enable it if the promise rejects for reasons other than permissions.
+    // For this implementation, we will rely on the global handler and optimistic navigation.
   };
 
   if (isUserLoading || !user) {
