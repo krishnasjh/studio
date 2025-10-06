@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book } from 'lucide-react';
+import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -22,6 +22,23 @@ import { collection, query } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Input } from '@/components/ui/input';
+
+// Helper function to generate a random HSL color
+const getRandomHslColor = (text: string) => {
+  const getHash = (str: string) => {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      hash = str.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return hash;
+  };
+
+  const hash = getHash(text);
+  const h = hash % 360;
+  // Keep saturation and lightness in a pleasant range
+  return `hsl(${h}, 50%, 60%)`;
+};
+
 
 export default function HomePage() {
   const { user, isUserLoading } = useUser();
@@ -52,6 +69,8 @@ export default function HomePage() {
         return <BooksContent />;
       case 'search':
         return <SearchContent />;
+       case 'chat':
+        return <ChatContent />;
       case 'profile':
         return <ProfileContent user={user} onSignOut={handleSignOut} />;
       default:
@@ -63,6 +82,10 @@ export default function HomePage() {
     return null; // Or a loading spinner
   }
 
+  const userInitial = user?.displayName?.charAt(0) || user?.email?.charAt(0) || '';
+  const avatarColor = userInitial ? getRandomHslColor(userInitial) : 'hsl(var(--muted))';
+
+
   return (
     <div className="flex h-screen w-full flex-col bg-background">
       <StardustBackground />
@@ -71,22 +94,15 @@ export default function HomePage() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-              <Avatar className="h-8 w-8">
+               <Avatar className="h-9 w-9">
                 <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
-                <AvatarFallback>{user?.displayName?.charAt(0) || user?.email?.charAt(0)}</AvatarFallback>
+                <AvatarFallback style={{ backgroundColor: avatarColor }}>
+                  {userInitial.toUpperCase()}
+                </AvatarFallback>
               </Avatar>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56" align="end" forceMount>
-            <DropdownMenuLabel className="font-normal">
-              <div className="flex flex-col space-y-1">
-                <p className="text-sm font-medium leading-none">{user?.displayName}</p>
-                <p className="text-xs leading-none text-muted-foreground">
-                  {user?.email}
-                </p>
-              </div>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleSignOut}>
               <LogOut className="mr-2 h-4 w-4" />
               <span>Log out</span>
@@ -110,6 +126,10 @@ export default function HomePage() {
           <button onClick={() => setActiveTab('books')} className={`flex flex-col items-center space-y-1 ${activeTab === 'books' ? 'text-primary' : 'text-muted-foreground'}`}>
             <Book />
             <span className="text-xs">Books</span>
+          </button>
+           <button onClick={() => setActiveTab('chat')} className={`flex flex-col items-center space-y-1 ${activeTab === 'chat' ? 'text-primary' : 'text-muted-foreground'}`}>
+            <MessageCircle />
+            <span className="text-xs">Chat</span>
           </button>
           <button onClick={() => setActiveTab('search')} className={`flex flex-col items-center space-y-1 ${activeTab === 'search' ? 'text-primary' : 'text-muted-foreground'}`}>
             <Search />
@@ -160,7 +180,7 @@ function BooksContent() {
         <Input
           type="search"
           placeholder="Search for books or authors..."
-          className="pl-10 w-full"
+          className="pl-10 w-full bg-muted border-0 focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-offset-0"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
@@ -196,6 +216,17 @@ function BooksContent() {
   )
 }
 
+function ChatContent() {
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <h2 className="text-2xl font-bold">Your Cosmic Conversations</h2>
+        <p className="text-muted-foreground mt-2">Connect with fellow explorers across the galaxy.</p>
+      </CardContent>
+    </Card>
+  )
+}
+
 function SearchContent() {
   return (
     <Card>
@@ -205,8 +236,8 @@ function SearchContent() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <Input
             type="search"
-            placeholder="Search for users..."
-            className="pl-10 w-full"
+            placeholder="Search for users, posts, and more..."
+            className="pl-10 w-full bg-muted border-0 focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-offset-0"
           />
         </div>
       </CardContent>
@@ -215,25 +246,25 @@ function SearchContent() {
 }
 
 function ProfileContent({ user, onSignOut }: { user: any, onSignOut: () => void }) {
+  
+  const userInitial = user?.displayName?.charAt(0) || user?.email?.charAt(0) || '';
+  const avatarColor = userInitial ? getRandomHslColor(userInitial) : 'hsl(var(--muted))';
+
   return (
     <Card>
-      <CardContent className="p-6 flex flex-col">
-        <div className="flex justify-between items-start">
-            <div className="flex flex-col items-center text-center w-full">
-              <Avatar className="h-24 w-24 mb-4">
-                <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
-                <AvatarFallback className="text-3xl">{user?.displayName?.charAt(0) || user?.email?.charAt(0)}</AvatarFallback>
-              </Avatar>
-              <h2 className="text-2xl font-bold">{user?.displayName}</h2>
-              <p className="text-muted-foreground">{user?.email}</p>
-            </div>
-            <DropdownMenu>
+      <CardContent className="p-6 flex flex-col items-center">
+        <div className="w-full flex justify-center relative">
+          <div className="absolute top-0 right-0">
+             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="h-8 w-8">
                   <MoreVertical className="h-5 w-5" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => { /* TODO: Change Profile */ }}>
+                  Change Profile
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => { /* TODO: Create Post */ }}>
                   Create Post
                 </DropdownMenuItem>
@@ -243,7 +274,16 @@ function ProfileContent({ user, onSignOut }: { user: any, onSignOut: () => void 
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+          </div>
         </div>
+        <Avatar className="h-24 w-24 mb-4 mt-8">
+          <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
+          <AvatarFallback className="text-3xl" style={{ backgroundColor: avatarColor }}>
+            {userInitial.toUpperCase()}
+            </AvatarFallback>
+        </Avatar>
+        <h2 className="text-2xl font-bold">{user?.displayName}</h2>
+        <p className="text-muted-foreground">{user?.email}</p>
       </CardContent>
     </Card>
   )

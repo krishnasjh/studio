@@ -68,6 +68,54 @@
         "link",
         "photoLink"
       ]
+    },
+    "Post": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Post",
+      "type": "object",
+      "description": "Represents a user-generated post.",
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "The text content of the post."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "The ID of the user who created the post."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the post was created."
+        }
+      },
+      "required": ["content", "authorId", "createdAt"]
+    },
+    "Comment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Comment",
+      "type": "object",
+      "description": "Represents a comment on a post.",
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "The text content of the comment."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "The ID of the user who wrote the comment."
+        },
+        "postId": {
+          "type": "string",
+          "description": "The ID of the post this comment belongs to."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the comment was created."
+        }
+      },
+      "required": ["content", "authorId", "postId", "createdAt"]
     }
   },
   "auth": {
@@ -86,7 +134,7 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user data.  Path-based ownership enables simple `request.auth.uid == userId` security rules.",
+          "description": "Stores user data. Path-based ownership enables simple `request.auth.uid == userId` security rules.",
           "params": [
             {
               "name": "userId",
@@ -110,8 +158,24 @@
             }
           ]
         }
+      },
+      {
+        "path": "/posts/{postId}",
+        "definition": {
+          "entityName": "Post",
+          "schema": {
+            "$ref": "#/backend/entities/Post"
+          },
+          "description": "Stores user posts.",
+          "params": [
+            {
+              "name": "postId",
+              "description": "The unique identifier of the post."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The data structure prioritizes path-based ownership for user data to simplify security rules and enhance debuggability. By storing user data directly under the `/users/{userId}` path, access control can be efficiently managed using `request.auth.uid == userId` in Firestore security rules. This approach eliminates the need for complex queries or document reads to determine ownership, thus ensuring authorization independence.  This structure avoids hierarchical authorization dependencies (`get()`), enabling secure and atomic operations. Segregation of data with differing access needs isn't applicable in this scenario as only User data is managed, adhering to structural segregation principles. The books collection is public and can be read by any user."
+    "reasoning": "The data structure prioritizes path-based ownership for user data to simplify security rules and enhance debuggability. By storing user data directly under the `/users/{userId}` path, access control can be efficiently managed using `request.auth.uid == userId` in Firestore security rules. This approach eliminates the need for complex queries or document reads to determine ownership, thus ensuring authorization independence.  This structure avoids hierarchical authorization dependencies (`get()`), enabling secure and atomic operations. Segregation of data with differing access needs isn't applicable in this scenario as only User data is managed, adhering to structural segregation principles. The books and posts collections are public and can be read by any user."
   }
 }
