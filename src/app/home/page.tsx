@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
-import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle, Users, Loader2, Send, UserPlus, Star } from 'lucide-react';
+import { Home, Search, User as UserIcon, LogOut, MoreVertical, Book, MessageCircle, Users, Loader2, Star } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import StardustBackground from '@/components/stardust-background';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -18,11 +18,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SpaceStudyLogo } from '@/components/logo';
-import { collection, query, where, getDocs, doc, setDoc, getDoc, addDoc, serverTimestamp, orderBy, limit } from 'firebase/firestore';
+import { collection, query } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Input } from '@/components/ui/input';
-import { useToast } from '@/hooks/use-toast';
 
 // Helper function to generate a random HSL color
 const getRandomHslColor = (text: string) => {
@@ -71,10 +70,6 @@ export default function HomePage() {
         return <HomeContent />;
       case 'books':
         return <BooksContent />;
-      case 'search':
-        return <SearchContent />;
-       case 'chat':
-        return <ChatListContent />;
       case 'profile':
         return <ProfileContent user={user} onSignOut={handleSignOut} />;
       default:
@@ -143,14 +138,6 @@ export default function HomePage() {
           <button onClick={() => setActiveTab('books')} className={`flex flex-col items-center space-y-1 ${activeTab === 'books' ? 'text-primary' : 'text-muted-foreground'}`}>
             <Book />
             <span className="text-xs">Books</span>
-          </button>
-           <button onClick={() => setActiveTab('chat')} className={`flex flex-col items-center space-y-1 ${activeTab === 'chat' ? 'text-primary' : 'text-muted-foreground'}`}>
-            <MessageCircle />
-            <span className="text-xs">Chat</span>
-          </button>
-          <button onClick={() => setActiveTab('search')} className={`flex flex-col items-center space-y-1 ${activeTab === 'search' ? 'text-primary' : 'text-muted-foreground'}`}>
-            <Search />
-            <span className="text-xs">Search</span>
           </button>
           <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center space-y-1 ${activeTab === 'profile' ? 'text-primary' : 'text-muted-foreground'}`}>
             <UserIcon />
@@ -241,162 +228,6 @@ function BooksContent() {
           <Book className="mx-auto h-12 w-12 text-muted-foreground" />
           <h3 className="mt-4 text-lg font-semibold">No Books Found</h3>
           <p className="mt-1 text-sm">No books match your search. Try another term or add a book from the admin panel.</p>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function ChatListContent() {
-  const firestore = useFirestore();
-  const { user: currentUser } = useUser();
-  const router = useRouter();
-
-  const chatsQuery = useMemoFirebase(() => {
-    if (!firestore || !currentUser?.uid) return null;
-    return query(
-      collection(firestore, 'chats'),
-      where('participants', 'array-contains', currentUser.uid),
-      orderBy('lastMessageAt', 'desc')
-    );
-  }, [firestore, currentUser?.uid]);
-
-  const { data: chats, isLoading } = useCollection(chatsQuery);
-
-  if (isLoading) {
-    return <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>;
-  }
-  
-  const getOtherParticipant = (chat: any) => {
-    if (!currentUser || !chat.participantDetails) return null;
-    return chat.participantDetails.find((p: any) => p.uid !== currentUser.uid);
-  }
-
-  return (
-    <div className="space-y-4">
-      <h2 className="text-2xl font-bold">Chats</h2>
-      {chats && chats.length > 0 ? (
-        chats.map(chat => {
-          const otherUser = getOtherParticipant(chat);
-          return (
-            <Card key={chat.id} className="p-4 flex items-center gap-4 bg-card/80 backdrop-blur-sm border-border/20 cursor-pointer hover:bg-accent" onClick={() => router.push(`/chat/${otherUser?.uid}`)}>
-              <Avatar>
-                 <AvatarImage src={otherUser?.photoURL || ''} alt={otherUser?.displayName || ''} />
-                <AvatarFallback>{otherUser?.displayName?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
-              </Avatar>
-              <div className="flex-1 overflow-hidden">
-                <p className="font-semibold truncate">{otherUser?.displayName || 'Unknown User'}</p>
-                <p className="text-xs text-muted-foreground truncate">{chat.lastMessage}</p>
-              </div>
-            </Card>
-          );
-        })
-      ) : (
-        <div className="text-center text-muted-foreground mt-8 py-10 border-2 border-dashed rounded-lg">
-          <MessageCircle className="mx-auto h-12 w-12 text-muted-foreground" />
-          <h3 className="mt-4 text-lg font-semibold">No Chats Yet</h3>
-          <p className="mt-1 text-sm">Find a user in the search tab to start a conversation.</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SearchContent() {
-  const firestore = useFirestore();
-  const { user: currentUser } = useUser();
-  const router = useRouter();
-  const [searchTerm, setSearchTerm] = useState('');
-  const { toast } = useToast();
-  
-  const usersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    // We fetch all users, then filter client-side.
-    // For large user bases, a server-side search solution would be better.
-    return query(collection(firestore, 'users'));
-  }, [firestore]);
-
-  const { data: allUsers, isLoading } = useCollection(usersQuery);
-  
-  const filteredUsers = searchTerm
-    ? allUsers?.filter(user => 
-        user.id !== currentUser?.uid &&
-        user.displayName && user.displayName.toLowerCase().includes(searchTerm.toLowerCase())
-      )
-    : allUsers?.filter(user => user.id !== currentUser?.uid);
-
-
-  const handleSendFriendRequest = (userId: string) => {
-    toast({ title: 'Friend Request Sent', description: `Your request to user ${userId} has been sent.` });
-    // TODO: Implement actual friend request logic
-  };
-
-  const handleOpenProfile = (userId: string) => {
-    toast({ title: 'Opening Profile', description: `Navigating to profile of user ${userId}.` });
-    // TODO: Implement navigation to user profile page
-  };
-  
-  const handleChat = (userId: string) => {
-    router.push(`/chat/${userId}`);
-  };
-
-  return (
-    <div className="space-y-4">
-       <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-        <Input
-          type="search"
-          placeholder="Search for users..."
-          className="pl-12 w-full bg-background/50 border-2 border-primary/20 focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-offset-background focus-visible:ring-offset-2 h-12 rounded-full"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-      </div>
-      
-      {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>}
-
-      <div className="space-y-2">
-        {!isLoading && filteredUsers?.map(user => (
-          <Card key={user.id} className="p-4 flex items-center gap-4 bg-card/80 backdrop-blur-sm border-border/20">
-             <Avatar>
-                <AvatarImage src={user.photoURL || ''} alt={user.displayName || ''} />
-                <AvatarFallback style={{ backgroundColor: user.displayName ? getRandomHslColor(user.displayName) : '' }}>
-                  {user.displayName ? user.displayName.charAt(0).toUpperCase() : ''}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1">
-                <p className="font-semibold">{user.displayName}</p>
-                <p className="text-xs text-muted-foreground">{user.email}</p>
-              </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8">
-                    <MoreVertical className="h-5 w-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => handleChat(user.id)}>
-                    <MessageCircle className="mr-2 h-4 w-4" />
-                    <span>Chat</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleSendFriendRequest(user.id)}>
-                    <UserPlus className="mr-2 h-4 w-4" />
-                    <span>Send friend request</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleOpenProfile(user.id)}>
-                    <UserIcon className="mr-2 h-4 w-4" />
-                    <span>Open profile</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-          </Card>
-        ))}
-      </div>
-       {!isLoading && filteredUsers && filteredUsers.length === 0 && (
-        <div className="text-center text-muted-foreground mt-8 py-10 border-2 border-dashed rounded-lg">
-          <Users className="mx-auto h-12 w-12 text-muted-foreground" />
-          <h3 className="mt-4 text-lg font-semibold">No Users Found</h3>
-          <p className="mt-1 text-sm">No users match your search term. Try another term.</p>
         </div>
       )}
     </div>
