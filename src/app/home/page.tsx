@@ -210,12 +210,14 @@ function BooksContent() {
               <CardContent className="p-3 col-span-2">
                 <h3 className="font-bold text-sm truncate group-hover:text-primary">{book.name}</h3>
                 <p className="text-xs text-muted-foreground">by {book.author}</p>
-                 <div className="flex items-center gap-1 mt-2">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className={`h-4 w-4 ${i < book.rating ? 'text-yellow-400 fill-current' : 'text-gray-500'}`} />
-                    ))}
-                     <span className="text-xs text-muted-foreground ml-1">({book.rating.toFixed(1)})</span>
-                </div>
+                 {typeof book.rating === 'number' && book.rating > 0 && (
+                    <div className="flex items-center gap-1 mt-2">
+                        {[...Array(5)].map((_, i) => (
+                        <Star key={i} className={`h-4 w-4 ${i < book.rating ? 'text-yellow-400 fill-current' : 'text-gray-500'}`} />
+                        ))}
+                        <span className="text-xs text-muted-foreground ml-1">({book.rating.toFixed(1)})</span>
+                    </div>
+                 )}
               </CardContent>
           </Card>
         ))}
