@@ -3,7 +3,10 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-
+import { useRouter } from 'next/navigation';
+import { createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { useAuth } from '@/firebase';
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -16,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { GoogleIcon } from "../icons";
 import { Separator } from "../ui/separator";
+import { Loader2 } from "lucide-react";
 
 const formSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
@@ -25,6 +29,10 @@ const formSchema = z.object({
 });
 
 export function SignUpForm() {
+  const auth = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -35,9 +43,33 @@ export function SignUpForm() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    console.log(values);
-    // TODO: Handle form submission
+  const { formState: { isSubmitting } } = form;
+
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    try {
+      await createUserWithEmailAndPassword(auth, values.email, values.password);
+      router.push('/home');
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Sign Up Failed",
+        description: error.message,
+      });
+    }
+  }
+
+  async function handleGoogleSignUp() {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+      router.push('/home');
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Google Sign Up Failed",
+        description: error.message,
+      });
+    }
   }
 
   return (
@@ -96,7 +128,10 @@ export function SignUpForm() {
               </FormItem>
             )}
           />
-          <Button type="submit" className="w-full">Create Account</Button>
+          <Button type="submit" className="w-full" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Create Account
+          </Button>
         </form>
       </Form>
       <div className="relative">
@@ -107,7 +142,7 @@ export function SignUpForm() {
             <span className="bg-card px-2 text-muted-foreground">Or sign up with</span>
         </div>
       </div>
-      <Button variant="outline" className="w-full">
+      <Button variant="outline" className="w-full" onClick={handleGoogleSignUp}>
         <GoogleIcon className="mr-2 h-4 w-4" />
         Sign up with Google
       </Button>

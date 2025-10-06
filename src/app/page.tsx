@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser } from '@/firebase';
 import { SplashScreen } from '@/components/splash-screen';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,6 +13,8 @@ import { SpaceStudyLogo } from '@/components/logo';
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
+  const { user, isUserLoading } = useUser();
+  const router = useRouter();
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -19,8 +23,19 @@ export default function Home() {
     return () => clearTimeout(timer);
   }, []);
 
-  if (loading) {
+  useEffect(() => {
+    if (!isUserLoading && user) {
+      router.replace('/home');
+    }
+  }, [user, isUserLoading, router]);
+
+  if (loading || isUserLoading) {
     return <SplashScreen />;
+  }
+  
+  if (user) {
+    // Render nothing while redirecting
+    return null;
   }
 
   return (
