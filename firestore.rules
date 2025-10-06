@@ -1,0 +1,40 @@
+/**
+ * @file Cosmic Sign-In Firestore Security Rules
+ * @core_philosophy This ruleset enforces a strict user-ownership model. Each user has full control over their own data stored under their respective user ID.
+ * @data_structure All user data is stored under the `/users/{userId}` path. This flat structure simplifies access control.
+ * @key_security_decisions User listing is disallowed to prevent enumeration. Self-creation is enabled to allow new users to create their accounts.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Controls access to user documents.  Allows a user to read and write their own data.
+     * @path /users/{userId}
+     * @allow (create) - A user with UID 'user_abc' can create a document at /users/user_abc if the 'id' field in the data matches 'user_abc'.
+     * @allow (get, update, delete) - A user with UID 'user_abc' can get, update, and delete the document at /users/user_abc.
+     * @deny (create) - A user with UID 'user_abc' cannot create a document at /users/user_xyz.
+     * @deny (get, update, delete) - A user with UID 'user_xyz' cannot get, update, and delete the document at /users/user_abc.
+     * @principle Enforces document ownership, validates self-creation, and prevents unauthorized access.
+     */
+    match /users/{userId} {
+      // Helper function to check if the user is signed in and owns the resource.
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false; // User listing is not permitted.
+
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id; // Enforce immutability of the user ID.
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}

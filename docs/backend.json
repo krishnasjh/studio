@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user within the Cosmic Sign-In application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "User's phone number."
+        },
+        "location": {
+          "type": "string",
+          "description": "User's location."
+        },
+        "googleId": {
+          "type": "string",
+          "description": "User's Google ID. Used for Google Login."
+        }
+      },
+      "required": [
+        "id",
+        "email"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user data.  Path-based ownership enables simple `request.auth.uid == userId` security rules.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The data structure prioritizes path-based ownership for user data to simplify security rules and enhance debuggability. By storing user data directly under the `/users/{userId}` path, access control can be efficiently managed using `request.auth.uid == userId` in Firestore security rules. This approach eliminates the need for complex queries or document reads to determine ownership, thus ensuring authorization independence.  This structure avoids hierarchical authorization dependencies (`get()`), enabling secure and atomic operations. Segregation of data with differing access needs isn't applicable in this scenario as only User data is managed, adhering to structural segregation principles."
+  }
+}
