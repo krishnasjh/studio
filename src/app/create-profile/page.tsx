@@ -30,6 +30,7 @@ export default function CreateProfilePage() {
   }, [user, isUserLoading, router]);
 
   const checkUsernameUniqueness = async (name: string) => {
+    if (!firestore) return false;
     const usersRef = collection(firestore, 'users');
     const q = query(usersRef, where("displayName_lowercase", "==", name.toLowerCase()));
     const querySnapshot = await getDocs(q);
@@ -40,8 +41,8 @@ export default function CreateProfilePage() {
     e.preventDefault();
     setError('');
 
-    if (!user) {
-      toast({ variant: 'destructive', title: 'Error', description: 'You are not logged in.' });
+    if (!user || !firestore) {
+      toast({ variant: 'destructive', title: 'Error', description: 'You are not logged in or database is not ready.' });
       return;
     }
     if (!username.trim()) {
@@ -69,7 +70,6 @@ export default function CreateProfilePage() {
       // Save user profile to Firestore
       const userDocRef = doc(firestore, 'users', user.uid);
       await setDoc(userDocRef, {
-        uid: user.uid,
         displayName: username,
         displayName_lowercase: username.toLowerCase(),
         email: user.email,
