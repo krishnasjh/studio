@@ -1,7 +1,8 @@
+
 'use client';
 
 import { useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useFirestore, useUser, useDoc, useMemoFirebase, addDocumentNonBlocking, useCollection } from '@/firebase';
 import { doc, collection, query, orderBy } from 'firebase/firestore';
 import Image from 'next/image';
@@ -116,8 +117,14 @@ export default function BookPage() {
             <main className="container mx-auto p-4 md:p-6 animate-in fade-in-0 slide-in-from-bottom-10 duration-700">
                 <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border/20">
                     {book.photoLink && (
-                        <div className="aspect-video relative w-full">
-                            <Image src={book.photoLink} alt={book.name} layout="fill" objectFit="cover" />
+                        <div className="mx-auto w-full max-w-[400px] aspect-[2/3] relative">
+                            <Image 
+                                src={book.photoLink} 
+                                alt={book.name} 
+                                fill
+                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                                className="object-contain"
+                            />
                         </div>
                     )}
                     <CardHeader>
@@ -229,3 +236,5 @@ export default function BookPage() {
         </div>
     );
 }
+
+    
