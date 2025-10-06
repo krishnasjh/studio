@@ -69,8 +69,6 @@ export default function HomePage() {
         return <HomeContent />;
       case 'books':
         return <BooksContent />;
-      case 'search':
-        return <SearchContent />;
       case 'profile':
         return <ProfileContent user={user} />;
       default:
@@ -137,10 +135,6 @@ export default function HomePage() {
           <button onClick={() => setActiveTab('books')} className={`flex flex-col items-center space-y-1 ${activeTab === 'books' ? 'text-primary' : 'text-muted-foreground'}`}>
             <Book />
             <span className="text-xs">Books</span>
-          </button>
-          <button onClick={() => setActiveTab('search')} className={`flex flex-col items-center space-y-1 ${activeTab === 'search' ? 'text-primary' : 'text-muted-foreground'}`}>
-            <Search />
-            <span className="text-xs">Search</span>
           </button>
           <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center space-y-1 ${activeTab === 'profile' ? 'text-primary' : 'text-muted-foreground'}`}>
             <UserIcon />
